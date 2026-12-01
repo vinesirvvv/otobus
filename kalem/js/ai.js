@@ -34,13 +34,14 @@ const AI = {
     if (this._cands && this._cands.key === this.key()) return this._cands.list;
     let names = [];
     try {
-      const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000&key=' + encodeURIComponent(this.key()));
+      this.progress('Google’a bağlanılıyor…');
+      const r = await netFetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000&key=' + encodeURIComponent(this.key()), {}, 20000);
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { const e = apiError(j, r.status); if (e.keyError || r.status === 403) throw e; }
       else names = (j.models || []).filter(x => (x.supportedGenerationMethods || []).includes('generateContent')).map(x => x.name.replace(/^models\//, ''));
     } catch (e) {
       if (e.keyError || e.status === 403) throw e;
-      if (e instanceof TypeError) { const n = new Error('Google’a bağlanılamadı. İnternet bağlantını kontrol et.'); n.raw = e.message; throw n; }
+      if (e instanceof TypeError && !e.timeout) { const n = new Error('Google’a bağlanılamadı. İnternet bağlantını kontrol et.'); n.raw = e.message; throw n; }
     }
     const ver = n => parseFloat((n.match(/gemini-([\d.]+)/) || [0, 0])[1]) || 0;
     const desc = (a, b) => ver(b) - ver(a) || a.length - b.length;
@@ -59,7 +60,7 @@ const AI = {
   },
   async pickClaude() {
     try {
-      const r = await fetch('https://api.anthropic.com/v1/models?limit=100', { headers: this.claudeHeaders() });
+      const r = await netFetch('https://api.anthropic.com/v1/models?limit=100', { headers: this.claudeHeaders() }, 20000);
       const j = await r.json();
       if (!r.ok) throw apiError(j, r.status);
       const ids = (j.data || []).map(m => m.id);
@@ -72,6 +73,8 @@ const AI = {
   claudeHeaders() {
     return { 'x-api-key': this.key(), 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true', 'content-type': 'application/json' };
   },
+  onProgress: null,
+  progress(t) { try { this.onProgress && this.onProgress(t); } catch (_) { } },
   retryable(e) {
     if (e.keyError) return false;
     if ([404, 429, 500, 502, 503, 504].includes(e.status)) return true;
@@ -93,6 +96,7 @@ const AI = {
     order = [...new Set(order)].slice(0, 8);
     let last;
     for (const m of order) {
+      this.progress(m + ' deneniyor…');
       try {
         const out = await this._call(m, history, prompt, image, sys);
         if (Settings.v.ai.model[p] !== 'auto:' + m) { Settings.v.ai.model[p] = 'auto:' + m; Settings.save(); }
@@ -101,8 +105,10 @@ const AI = {
         last = e;
         console.warn('AI model hatası', m, e.status, e.raw || e.message);
         if (!this.retryable(e)) throw e;
+        this.progress(m + ': ' + e.message + ' Sıradaki deneniyor…');
       }
     }
+    if (last && last.status === 504) { const e = new Error('Yapay zekâ çok yavaş yanıt veriyor. İnternetini kontrol edip tekrar dene.'); e.raw = last.raw; throw e; }
     if (last && last.status === 429) { const e = new Error('Ücretsiz kullanım sınırı şu an dolu. 1-2 dakika bekleyip tekrar dene.'); e.raw = last.raw; throw e; }
     throw last || new Error('Yapay zekâ yanıt vermedi.');
   },
@@ -119,22 +125,23 @@ const AI = {
         contents.push({ role: 'user', parts });
         const body = { contents, generationConfig: { temperature: 0.6, maxOutputTokens: 4096 } };
         if (!gemma) body.systemInstruction = { parts: [{ text: sys }] };
-        r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(this.key())}`, {
+        r = await netFetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(this.key())}`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
-        });
+        }, 50000);
       } else {
         const messages = history.map(m => ({ role: m.role, content: m.text }));
         const content = [];
         if (image) content.push({ type: 'image', source: { type: 'base64', media_type: image.mime, data: image.b64 } });
         content.push({ type: 'text', text: prompt });
         messages.push({ role: 'user', content });
-        r = await fetch('https://api.anthropic.com/v1/messages', {
+        r = await netFetch('https://api.anthropic.com/v1/messages', {
           method: 'POST', headers: this.claudeHeaders(),
           body: JSON.stringify({ model, max_tokens: 4096, system: sys, messages }),
-        });
+        }, 60000);
       }
       j = await r.json().catch(() => ({}));
     } catch (e) {
+      if (e && e.timeout) { const n = new Error('Model çok yavaş yanıt verdi.'); n.status = 504; n.raw = model; throw n; }
       const n = new Error('Bağlantı kurulamadı. İnternetini kontrol et.'); n.raw = e && e.message; throw n;
     }
     if (!r.ok) throw apiError(j, r.status);
@@ -225,6 +232,10 @@ const AIPanel = {
     ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = Math.min(140, ta.scrollHeight) + 'px'; });
     ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !('ontouchstart' in window)) { e.preventDefault(); this.send(); } });
     $$('#aiChips button').forEach(b => b.onclick = () => this.quick(b.dataset.q, b));
+    if (canDictate()) {
+      $('#aiMic').classList.remove('hidden');
+      $('#aiMic').onclick = async () => { const t = await dictate(); if (t) { ta.value = (ta.value ? ta.value + ' ' : '') + t; ta.dispatchEvent(new Event('input')); ta.focus(); } };
+    }
     this.renderWelcome();
   },
   open(useSel) {
@@ -249,6 +260,7 @@ const AIPanel = {
       const k = inp.value.trim(); if (!k) return;
       Settings.v.ai.provider = 'gemini'; Settings.v.ai.keys.gemini = k.replace(/\s+/g, ''); Settings.v.ai.model.gemini = ''; Settings.save(); AI._cands = null;
       st.className = 'status'; st.textContent = 'Kontrol ediliyor…';
+      AI.onProgress = t => { st.className = 'status'; st.textContent = t; };
       try {
         await AI.ask({ prompt: 'Sadece "tamam" yaz.' });
         st.className = 'status ok'; st.textContent = 'Hazır ✓ (' + (await AI.model()) + ')';
@@ -256,7 +268,7 @@ const AIPanel = {
       } catch (e) {
         st.className = 'status err'; st.textContent = errText(e);
         if (e.keyError) { Settings.v.ai.keys.gemini = ''; Settings.save(); }
-      }
+      } finally { AI.onProgress = null; }
     };
     box.append(
       h('h3', null, 'Yapay zekâyı aç (ücretsiz)'),
@@ -306,7 +318,8 @@ const AIPanel = {
       this.addMsg('err', 'Sayfa boş görünüyor. Önce bir şeyler yaz ya da çiz, sonra tekrar dene 🙂');
       this.busy = false; $('#aiSend').disabled = false; return;
     }
-    const typing = this.addMsg('ai', '<div class="typing"><i></i><i></i><i></i></div>');
+    const typing = this.addMsg('ai', '<div class="typing"><i></i><i></i><i></i></div><div class="note" style="font-size:12px"></div>');
+    AI.onProgress = t => { const n = typing.querySelector('.note'); if (n) n.textContent = t; };
     try {
       const text = await AI.ask({ history: this.history.slice(-10), prompt, image });
       typing.remove();
@@ -318,7 +331,7 @@ const AIPanel = {
     } catch (e) {
       typing.remove();
       this.addMsg('err', esc(errText(e)));
-    } finally { this.busy = false; $('#aiSend').disabled = false; }
+    } finally { this.busy = false; $('#aiSend').disabled = false; AI.onProgress = null; }
     um && um.scrollIntoView({ block: 'nearest' });
   },
   async draw(subject) {

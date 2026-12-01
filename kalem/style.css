@@ -231,3 +231,22 @@ body.dark .msg.err{background:#3a1520;color:#ff9db2}
 #toasts{position:fixed;left:50%;bottom:calc(80px + var(--safe-bottom));transform:translateX(-50%);z-index:90;display:flex;flex-direction:column;gap:8px;
   align-items:center;pointer-events:none;width:max-content;max-width:90vw}
 .toast{background:#1e2130;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;box-shadow:var(--shadow);animation:pop .2s;text-align:center}
+
+/* ---------- kalınlık ---------- */
+.sizes{display:flex;align-items:center;gap:2px;background:var(--panel-2);border-radius:12px;padding:3px;flex:none}
+.size-btn{width:36px;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center}
+.size-btn i{display:block;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.06)}
+.size-btn.active{background:var(--panel);box-shadow:0 0 0 2px var(--accent)}
+.size-val{height:34px;min-width:46px;padding:0 8px;border-radius:9px;font-size:13px;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
+.size-val:active{background:var(--panel)}
+.size-pop{position:absolute;z-index:30;width:330px;max-width:calc(100% - 16px);background:var(--panel);border-radius:16px;box-shadow:0 14px 44px rgba(0,0,0,.22);
+  padding:10px 14px 14px;display:flex;flex-direction:column;gap:10px;animation:pop .15s ease;border:1px solid var(--line)}
+.size-pop b{color:var(--accent);font-variant-numeric:tabular-nums}
+.size-prev{width:300px;height:84px;max-width:100%;border-radius:12px;background:#fff;border:1px solid var(--line);align-self:center}
+.size-pop input[type=range]{flex:1;accent-color:var(--accent);height:30px}
+.pm{width:38px;height:38px;border-radius:11px;background:var(--panel-2);font-size:20px;font-weight:700;flex:none}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{padding:6px 10px;border-radius:9px;background:var(--panel-2);font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.chips button:active{background:var(--accent-soft)}
+.mic{width:44px;height:44px;border-radius:14px;background:var(--panel-2);display:flex;align-items:center;justify-content:center;flex:none;color:var(--accent)}
+.mic svg{width:20px;height:20px}

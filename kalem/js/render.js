@@ -269,8 +269,24 @@ function layoutText(it) {
   _layoutCache.set(it, L);
   return L;
 }
+function rrect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath();
+}
+const NOTE_PAD = 16;
 function drawText(ctx, it) {
   const L = layoutText(it);
+  if (it.bg) {
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,.16)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
+    ctx.fillStyle = it.bg;
+    rrect(ctx, it.x - NOTE_PAD, it.y - NOTE_PAD, Math.max(L.w, it.w || 0) + NOTE_PAD * 2, L.h + NOTE_PAD * 2, 8);
+    ctx.fill();
+    ctx.restore();
+  }
   ctx.save();
   ctx.font = textFont(it);
   ctx.fillStyle = it.c;
@@ -327,7 +343,7 @@ function bboxOf(it) {
     for (let i = 0; i < p.length; i += 3) { const x = p[i], y = p[i + 1]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
     const m = strokeRadius(it, 1) + 1;
     b = { x: x0 - m, y: y0 - m, w: x1 - x0 + 2 * m, h: y1 - y0 + 2 * m };
-  } else if (it.t === 'x') { const L = layoutText(it); b = { x: it.x, y: it.y, w: L.w, h: L.h }; }
+  } else if (it.t === 'x') { const L = layoutText(it); b = it.bg ? { x: it.x - NOTE_PAD, y: it.y - NOTE_PAD, w: Math.max(L.w, it.w || 0) + NOTE_PAD * 2, h: L.h + NOTE_PAD * 2 } : { x: it.x, y: it.y, w: L.w, h: L.h }; }
   else b = { x: it.x, y: it.y, w: it.w, h: it.h };
   _bboxCache.set(it, b);
   return b;
@@ -419,6 +435,17 @@ function transformItem(it, dx, dy, sc = 1, ox = 0, oy = 0) {
   return { ...it, id: uid(), x: X(it.x), y: Y(it.y), w: it.w * sc, h: it.h * sc };
 }
 const r2 = v => Math.round(v * 100) / 100;
+function rotateItem(it, ang, cx, cy) {
+  const c = Math.cos(ang), sn = Math.sin(ang);
+  const R = (x, y) => [cx + (x - cx) * c - (y - cy) * sn, cy + (x - cx) * sn + (y - cy) * c];
+  if (it.t === 's') {
+    const p = it.p.slice();
+    for (let i = 0; i < p.length; i += 3) { const [x, y] = R(p[i], p[i + 1]); p[i] = r2(x); p[i + 1] = r2(y); }
+    return { ...it, id: uid(), p };
+  }
+  const b = bboxOf(it), [nx, ny] = R(b.x + b.w / 2, b.y + b.h / 2);
+  return { ...it, id: uid(), x: r2(it.x + nx - (b.x + b.w / 2)), y: r2(it.y + ny - (b.y + b.h / 2)) };
+}
 
 /* ---------- şekiller ---------- */
 function densify(pts, step = 3) {

@@ -5,7 +5,7 @@ const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const PAGE_W = 1000, PAGE_H = 1414;
-const APP_VERSION = '2.0';
+const APP_VERSION = '2.1';
 
 function h(tag, attrs, ...kids) {
   const el = document.createElement(tag);
@@ -84,6 +84,9 @@ const ICONS = {
   'ocr': '<path d="M4 7V5a1 1 0 011-1h2M17 4h2a1 1 0 011 1v2M20 17v2a1 1 0 01-1 1h-2M7 20H5a1 1 0 01-1-1v-2"/><path d="M8 9h8M12 9v7"/>',
   'share': '<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/>',
   'full': '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>',
+  'mic': '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21M8.5 21h7"/>',
+  'rotate': '<path d="M20 12a8 8 0 11-2.6-5.9"/><path d="M20 4v5h-5"/>',
+  'sticky': '<path d="M4 4h16v10l-6 6H4z"/><path d="M14 20v-6h6"/>',
   'key': '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/>',
 };
 function icon(name) {
@@ -99,7 +102,8 @@ const DEFAULT_SETTINGS = {
   twoFingerUndo: true,
   holdShape: true,
   penButton: 'eraser',   // eraser | lasso | hl | none  (kalem yan tuşu)
-  fingerAction: 'pan',   // kalem modunda tek parmak: pan | erase
+  fingerAction: 'pan',
+  pressure: 'mid',       // high | mid | low | off   // kalem modunda tek parmak: pan | erase
   stab: 1,               // titreme düzeltme 0-3
   lowLatency: true,
   dark: false,
@@ -166,6 +170,7 @@ function metaOf(nb) {
   return {
     id: nb.id, title: nb.title, color: nb.color, createdAt: nb.createdAt, updatedAt: nb.updatedAt,
     deleted: !!nb.deleted, thumb: nb.thumb || '', pages: nb.pages ? nb.pages.length : 0,
+    text: Array.isArray(nb.pages) ? nb.pages.map(p => (p.items || []).filter(i => i.t === 'x').map(i => i.v).join(' ')).join(' ').slice(0, 6000) : (nb.text || ''),
   };
 }
 
@@ -267,6 +272,63 @@ async function shareFile(blob, name) {
   } catch (e) { if (e && e.name === 'AbortError') return; }
   await saveFile(blob, name);
 }
+/* ---------- ağ: Android'de yerel istek (CORS yok), web'de fetch; her ikisinde zaman sınırı ---------- */
+const _httpWait = new Map();
+window.__httpDone = (id, status) => {
+  const w = _httpWait.get(id);
+  if (!w) { try { AndroidBridge.take(id); } catch (_) { } return; }
+  _httpWait.delete(id); clearTimeout(w.t);
+  let text = '';
+  try { text = AndroidBridge.take(id); } catch (_) { }
+  w.res({ status, text });
+};
+function mkResp(status, text) { return { ok: status >= 200 && status < 300, status, text: async () => text, json: async () => JSON.parse(text || '{}') }; }
+function timeoutErr() { const e = new TypeError('Zaman aşımı: sunucu yanıt vermedi'); e.timeout = true; return e; }
+async function netFetch(url, opts = {}, timeoutMs = 45000) {
+  if (window.AndroidBridge && AndroidBridge.http) {
+    const id = uid();
+    const p = new Promise((res, rej) => {
+      const t = setTimeout(() => { _httpWait.delete(id); rej(timeoutErr()); }, timeoutMs + 8000);
+      _httpWait.set(id, { res, t });
+    });
+    AndroidBridge.http(id, opts.method || 'GET', url, JSON.stringify(opts.headers || {}), opts.body || '', timeoutMs);
+    const r = await p;
+    if (r.status === -1) throw timeoutErr();
+    if (r.status === 0) {
+      // yerel istek başarısızsa tarayıcıyla bir kez dene
+      try { return await webFetch(url, opts, timeoutMs); }
+      catch (e) { const n = new TypeError('Ağ hatası: ' + r.text); throw n; }
+    }
+    return mkResp(r.status, r.text);
+  }
+  return webFetch(url, opts, timeoutMs);
+}
+async function webFetch(url, opts, timeoutMs) {
+  const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const t = ac && setTimeout(() => ac.abort(), timeoutMs);
+  try { return await fetch(url, { ...opts, ...(ac ? { signal: ac.signal } : {}) }); }
+  catch (e) { if (e && e.name === 'AbortError') throw timeoutErr(); throw e; }
+  finally { if (t) clearTimeout(t); }
+}
+
+/* ---------- sesle yazma ve kamera (Android) ---------- */
+let _speechRes = null, _photoRes = null;
+window.__speechDone = ok => { const r = _speechRes; _speechRes = null; if (!r) return; let t = null; if (ok) try { t = AndroidBridge.take('speech'); } catch (_) { } r(t || null); };
+window.__photoDone = ok => { const r = _photoRes; _photoRes = null; if (!r) return; let t = null; if (ok) try { t = AndroidBridge.take('photo'); } catch (_) { } r(t || null); };
+const canDictate = () => !!(window.AndroidBridge && AndroidBridge.speech) || !!(window.webkitSpeechRecognition || window.SpeechRecognition);
+function dictate() {
+  if (window.AndroidBridge && AndroidBridge.speech) return new Promise(res => { _speechRes = res; AndroidBridge.speech(); });
+  const SR = window.webkitSpeechRecognition || window.SpeechRecognition;
+  if (!SR) { toast('Bu cihazda sesle yazma yok'); return Promise.resolve(null); }
+  return new Promise(res => {
+    const r = new SR(); r.lang = 'tr-TR'; r.interimResults = false;
+    r.onresult = e => res(e.results[0][0].transcript); r.onerror = () => res(null); r.onend = () => setTimeout(() => res(null), 50);
+    toast('Dinliyorum… 🎤'); r.start();
+  });
+}
+const canCamera = () => !!(window.AndroidBridge && AndroidBridge.takePhoto);
+function takePhoto() { return new Promise(res => { _photoRes = res; AndroidBridge.takePhoto(); }); }
+
 function openUrl(url) {
   if (window.AndroidBridge && AndroidBridge.openUrl) AndroidBridge.openUrl(url);
   else window.open(url, '_blank', 'noopener');

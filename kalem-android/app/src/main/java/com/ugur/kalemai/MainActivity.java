@@ -1,6 +1,12 @@
 package com.ugur.kalemai;
 
 import android.app.Activity;
+import android.content.ClipData;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Matrix;
+import android.media.ExifInterface;
+import android.speech.RecognizerIntent;
 import android.content.ActivityNotFoundException;
 import android.content.ContentValues;
 import android.content.Intent;
@@ -27,15 +33,33 @@ import android.widget.Toast;
 import androidx.core.content.FileProvider;
 import androidx.webkit.WebViewAssetLoader;
 
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class MainActivity extends Activity {
 
     private static final String HOST = "appassets.androidplatform.net";
     private static final String START_URL = "https://" + HOST + "/assets/www/index.html";
     private static final int REQ_FILE = 4711;
+    private static final int REQ_SPEECH = 4712;
+    private static final int REQ_PHOTO = 4713;
+
+    private final ExecutorService pool = Executors.newFixedThreadPool(4);
+    private final ConcurrentHashMap<String, String> results = new ConcurrentHashMap<>();
+    private File photoFile;
 
     private WebView web;
     private ValueCallback<Uri[]> fileCallback;
@@ -267,8 +291,77 @@ public class MainActivity extends Activity {
         runOnUiThread(() -> Toast.makeText(MainActivity.this, msg, Toast.LENGTH_LONG).show());
     }
 
+    private void js(final String code) {
+        runOnUiThread(() -> {
+            if (web != null) web.evaluateJavascript(code, null);
+        });
+    }
+
+    private static String readAll(InputStream is) throws Exception {
+        ByteArrayOutputStream bo = new ByteArrayOutputStream();
+        byte[] buf = new byte[16384];
+        int n;
+        while ((n = is.read(buf)) > 0) bo.write(buf, 0, n);
+        is.close();
+        return new String(bo.toByteArray(), StandardCharsets.UTF_8);
+    }
+
+    private void handlePhoto() {
+        pool.execute(() -> {
+            try {
+                if (photoFile == null || !photoFile.exists() || photoFile.length() == 0) {
+                    js("window.__photoDone && window.__photoDone(false)");
+                    return;
+                }
+                BitmapFactory.Options o = new BitmapFactory.Options();
+                o.inJustDecodeBounds = true;
+                BitmapFactory.decodeFile(photoFile.getAbsolutePath(), o);
+                int sample = 1;
+                while (Math.max(o.outWidth, o.outHeight) / sample > 2400) sample *= 2;
+                BitmapFactory.Options o2 = new BitmapFactory.Options();
+                o2.inSampleSize = sample;
+                Bitmap bmp = BitmapFactory.decodeFile(photoFile.getAbsolutePath(), o2);
+                int rot = 0;
+                try {
+                    int or = new ExifInterface(photoFile.getAbsolutePath()).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL);
+                    if (or == ExifInterface.ORIENTATION_ROTATE_90) rot = 90;
+                    else if (or == ExifInterface.ORIENTATION_ROTATE_180) rot = 180;
+                    else if (or == ExifInterface.ORIENTATION_ROTATE_270) rot = 270;
+                } catch (Exception ignored) {
+                }
+                float k = Math.min(1f, 1600f / Math.max(bmp.getWidth(), bmp.getHeight()));
+                Matrix m = new Matrix();
+                m.postScale(k, k);
+                if (rot != 0) m.postRotate(rot);
+                Bitmap out = Bitmap.createBitmap(bmp, 0, 0, bmp.getWidth(), bmp.getHeight(), m, true);
+                ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                out.compress(Bitmap.CompressFormat.JPEG, 85, bo);
+                results.put("photo", "data:image/jpeg;base64," + Base64.encodeToString(bo.toByteArray(), Base64.NO_WRAP));
+                js("window.__photoDone && window.__photoDone(true)");
+            } catch (Exception e) {
+                toast("Fotoğraf alınamadı");
+                js("window.__photoDone && window.__photoDone(false)");
+            }
+        });
+    }
+
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == REQ_SPEECH) {
+            String text = null;
+            if (resultCode == RESULT_OK && data != null) {
+                ArrayList<String> r = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+                if (r != null && !r.isEmpty()) text = r.get(0);
+            }
+            if (text != null) results.put("speech", text);
+            js("window.__speechDone && window.__speechDone(" + (text != null) + ")");
+            return;
+        }
+        if (requestCode == REQ_PHOTO) {
+            if (resultCode == RESULT_OK) handlePhoto();
+            else js("window.__photoDone && window.__photoDone(false)");
+            return;
+        }
         if (requestCode == REQ_FILE) {
             if (fileCallback != null) {
                 fileCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data));
@@ -304,6 +397,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        pool.shutdownNow();
         if (web != null) {
             web.destroy();
             web = null;
@@ -345,6 +439,94 @@ public class MainActivity extends Activity {
                 toast("Kaydedilemedi: " + e.getMessage());
                 return false;
             }
+        }
+
+        /** Ağ isteği (CORS ve WebView kısıtlarından bağımsız). Sonuç __httpDone ile bildirilir. */
+        @JavascriptInterface
+        public void http(final String id, final String method, final String url, final String headersJson, final String body, final int timeoutMs) {
+            pool.execute(() -> {
+                int status = 0;
+                String text;
+                HttpURLConnection c = null;
+                try {
+                    c = (HttpURLConnection) new URL(url).openConnection();
+                    c.setConnectTimeout(Math.min(20000, Math.max(5000, timeoutMs)));
+                    c.setReadTimeout(Math.max(5000, timeoutMs));
+                    c.setRequestMethod(method);
+                    c.setUseCaches(false);
+                    JSONObject h = new JSONObject(headersJson == null || headersJson.isEmpty() ? "{}" : headersJson);
+                    Iterator<String> keys = h.keys();
+                    while (keys.hasNext()) {
+                        String k = keys.next();
+                        c.setRequestProperty(k, h.getString(k));
+                    }
+                    if (body != null && !body.isEmpty() && !"GET".equals(method)) {
+                        byte[] b = body.getBytes(StandardCharsets.UTF_8);
+                        c.setDoOutput(true);
+                        c.setFixedLengthStreamingMode(b.length);
+                        OutputStream os = c.getOutputStream();
+                        os.write(b);
+                        os.close();
+                    }
+                    status = c.getResponseCode();
+                    InputStream is = status >= 400 ? c.getErrorStream() : c.getInputStream();
+                    text = is == null ? "" : readAll(is);
+                } catch (java.net.SocketTimeoutException e) {
+                    status = -1;
+                    text = "timeout";
+                } catch (Exception e) {
+                    status = 0;
+                    text = e.getClass().getSimpleName() + ": " + e.getMessage();
+                } finally {
+                    if (c != null) c.disconnect();
+                }
+                results.put(id, text);
+                js("window.__httpDone && window.__httpDone(" + JSONObject.quote(id) + "," + status + ")");
+            });
+        }
+
+        @JavascriptInterface
+        public String take(String id) {
+            String r = results.remove(id);
+            return r == null ? "" : r;
+        }
+
+        @JavascriptInterface
+        public boolean speech() {
+            runOnUiThread(() -> {
+                try {
+                    Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                    i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                    i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "tr-TR");
+                    i.putExtra(RecognizerIntent.EXTRA_PROMPT, "Konuş, yazayım…");
+                    startActivityForResult(i, REQ_SPEECH);
+                } catch (Exception e) {
+                    toast("Bu cihazda sesle yazma bulunamadı (Google uygulaması gerekli)");
+                    js("window.__speechDone && window.__speechDone(false)");
+                }
+            });
+            return true;
+        }
+
+        @JavascriptInterface
+        public boolean takePhoto() {
+            runOnUiThread(() -> {
+                try {
+                    File dir = new File(getCacheDir(), "share");
+                    if (!dir.exists()) dir.mkdirs();
+                    photoFile = new File(dir, "foto_" + System.currentTimeMillis() + ".jpg");
+                    Uri uri = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".files", photoFile);
+                    Intent i = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+                    i.putExtra(MediaStore.EXTRA_OUTPUT, uri);
+                    i.setClipData(ClipData.newRawUri("foto", uri));
+                    i.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    startActivityForResult(i, REQ_PHOTO);
+                } catch (Exception e) {
+                    toast("Kamera açılamadı");
+                    js("window.__photoDone && window.__photoDone(false)");
+                }
+            });
+            return true;
         }
 
         @JavascriptInterface

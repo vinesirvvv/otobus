@@ -48,10 +48,17 @@ const App = {
     $('#panelShade').onclick = () => this.closeAI();
     $('#btnPages').onclick = () => this.pagesDlg();
     $('#btnMore').onclick = () => this.moreMenu();
-    $('#btnImage').onclick = async () => {
+    const fromGallery = async () => {
       const f = await pickFile($('#fileImage'));
       if (!f) return;
       try { await Ed.insertImageFile(f); } catch (e) { toast(e.message); }
+    };
+    $('#btnImage').onclick = () => {
+      if (!canCamera()) { fromGallery(); return; }
+      menuDlg('Resim ekle', [
+        { label: 'Galeriden seç', icon: 'image', onClick: fromGallery },
+        { label: 'Fotoğraf çek', icon: 'cam', onClick: async () => { const src = await takePhoto(); if (src) { try { await Ed.insertImageSrc(src, 560); } catch (e) { toast(e.message); } } } },
+      ]);
     };
   },
 
@@ -62,7 +69,7 @@ const App = {
   },
   renderGrid() {
     const q = $('#search').value.trim().toLocaleLowerCase('tr');
-    const list = this.metas.filter(m => !q || (m.title || '').toLocaleLowerCase('tr').includes(q));
+    const list = this.metas.filter(m => !q || (m.title || '').toLocaleLowerCase('tr').includes(q) || (m.text || '').toLocaleLowerCase('tr').includes(q));
     const grid = $('#nbGrid'); grid.innerHTML = '';
     $('#emptyLib').classList.toggle('hidden', this.metas.length > 0);
     $('#libCount').textContent = this.metas.length ? `${this.metas.length} defter` : '';
@@ -253,6 +260,8 @@ const App = {
     const canShare = !!(window.AndroidBridge && AndroidBridge.share) || !!navigator.canShare;
     menuDlg('Diğer', [
       Ed.clip ? { label: 'Yapıştır', icon: 'paste', onClick: () => Ed.paste() } : null,
+      { label: 'Yapışkan not ekle', icon: 'sticky', onClick: () => Ed.addSticky() },
+      canDictate() ? { label: 'Sesle yazı ekle', icon: 'mic', onClick: () => Ed.dictateText() } : null,
       { label: 'Sayfa arka planı', icon: 'bg', onClick: () => this.bgDlg() },
       canShare ? { label: 'Bu sayfayı paylaş (resim)', icon: 'share', onClick: () => this.exportPng(true) } : null,
       canShare ? { label: 'Defteri paylaş (PDF)', icon: 'share', onClick: () => this.exportPdf(Ed.nb, true) } : null,
@@ -300,6 +309,8 @@ const App = {
     penSel.value = S.penMode; penSel.onchange = () => { S.penMode = penSel.value; Settings.save(); Ed.updatePenPill(); };
     const penBtnSel = h('select', null, [['eraser', 'Silgi (basılı tutunca)'], ['lasso', 'Seçim (kement)'], ['hl', 'Fosforlu kalem'], ['none', 'Hiçbir şey']].map(([v, n]) => h('option', { value: v }, n)));
     penBtnSel.value = S.penButton || 'eraser'; penBtnSel.onchange = () => { S.penButton = penBtnSel.value; Settings.save(); };
+    const pressSel = h('select', null, [['high', 'Yüksek (hafif dokunuşta da kalın)'], ['mid', 'Normal'], ['low', 'Düşük (kalınlık için bastırmak gerekir)'], ['off', 'Kapalı (hep aynı kalınlık)']].map(([v, n]) => h('option', { value: v }, n)));
+    pressSel.value = S.pressure || 'mid'; pressSel.onchange = () => { S.pressure = pressSel.value; Settings.save(); };
     const fingerSel = h('select', null, [['pan', 'Sayfayı kaydır'], ['erase', 'Sil (kaydırmak için iki parmak)']].map(([v, n]) => h('option', { value: v }, n)));
     fingerSel.value = S.fingerAction || 'pan'; fingerSel.onchange = () => { S.fingerAction = fingerSel.value; Settings.save(); };
     const stabSel = h('select', null, [['0', 'Kapalı'], ['1', 'Hafif'], ['2', 'Orta'], ['3', 'Güçlü']].map(([v, n]) => h('option', { value: v }, n)));
@@ -379,6 +390,7 @@ const App = {
         h('label', { class: 'field' }, h('span', null, 'Sadece kalemle çiz (avuç içi koruması)'), penSel),
         h('label', { class: 'field' }, h('span', null, 'Kalemin yan tuşu'), penBtnSel),
         h('p', { class: 'note', style: { marginTop: '-4px' } }, 'Tuşa basılı tutarak sayfaya dokun. Kalemin arka ucu (varsa) her zaman silgidir.'),
+        h('label', { class: 'field' }, h('span', null, 'Kalem basınç hassasiyeti'), pressSel),
         h('label', { class: 'field' }, h('span', null, 'Kalem modunda tek parmakla dokununca'), fingerSel),
         h('label', { class: 'field' }, h('span', null, 'Titreme düzeltme (daha düzgün çizgi)'), stabSel),
         sw('İki parmakla dokun = geri al, üç parmak = yinele', () => S.twoFingerUndo, v => { S.twoFingerUndo = v; }),

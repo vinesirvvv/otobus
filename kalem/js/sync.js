@@ -16,11 +16,10 @@ const Sync = {
     App && App.onSyncState && App.onSyncState();
   },
   async api(path, opt = {}) {
-    const r = await fetch('https://api.github.com' + path, {
-      ...opt,
+    const r = await netFetch('https://api.github.com' + path, {
+      method: opt.method, body: opt.body,
       headers: { Authorization: 'Bearer ' + this.cfg().token, Accept: opt.raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', ...(opt.body ? { 'Content-Type': 'application/json' } : {}) },
-      cache: 'no-store',
-    });
+    }, 60000);
     if (r.status === 404 && opt.allow404) return null;
     if (!r.ok) {
       let m = ''; try { m = (await r.json()).message; } catch (_) { }
