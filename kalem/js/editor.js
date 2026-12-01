@@ -4,15 +4,18 @@ const PEN_COLORS = ['#1e1e24', '#2563eb', '#e11d48', '#16a34a', '#f97316', '#933
 const HL_COLORS = ['#ffe14d', '#7cf29a', '#ff8fd0', '#7cc7ff', '#ffb86b', '#c4a5ff'];
 const SHAPES = [['line', 'Çizgi'], ['arrow', 'Ok'], ['rect', 'Dikdörtgen'], ['ellipse', 'Daire'], ['triangle', 'Üçgen'], ['star', 'Yıldız']];
 const MIN_S = 0.2, MAX_S = 6;
+const CLOSED_SHAPES = ['rect', 'ellipse', 'triangle', 'star'];
 
 const Ed = {
   nb: null, pi: 0,
   view: { s: 1, x: 0, y: 0 },
   tool: 'pen',
-  opts: { pen: { c: '#1e1e24', w: 3 }, hl: { c: '#ffe14d', w: 24 }, eraser: { w: 30, mode: 'part' }, shape: { kind: 'rect', w: 3 }, text: { s: 26 } },
+  opts: { pen: { c: '#1e1e24', w: 3, st: 'fountain' }, hl: { c: '#ffe14d', w: 24 }, eraser: { w: 30, mode: 'part' }, shape: { kind: 'rect', w: 3, fill: false }, text: { s: 26, f: 'sans' } },
   hist: new Map(),
   sel: null,
   penSeen: false,
+  penBtn: false,
+  clip: null,
   laser: [],
   onChange: null,
   page() { return this.nb.pages[this.pi]; },
@@ -26,7 +29,8 @@ const Ed = {
 
   Ed.init = function () {
     stage = $('#stage'); base = $('#cvBase'); live = $('#cvLive');
-    cb = base.getContext('2d'); cl = live.getContext('2d');
+    cb = base.getContext('2d');
+    cl = (Settings.v.lowLatency !== false && live.getContext('2d', { desynchronized: true })) || live.getContext('2d');
     new ResizeObserver(resize).observe(stage);
     live.addEventListener('pointerdown', onDown);
     live.addEventListener('pointermove', onMove);
@@ -51,6 +55,11 @@ const Ed = {
     refreshTheme();
   };
   Ed.refreshTheme = refreshTheme;
+  window.__penBtn = on => {
+    Ed.penBtn = !!on;
+    if (hover) { hover.btn = Ed.penBtn; requestLive(); }
+    if (on && act && act.kind === 'draw' && act.ptype === 'pen' && !act.byButton) switchToButtonTool();
+  };
   Ed._act = () => act;
   function refreshTheme() { stageBg = getComputedStyle(document.body).getPropertyValue('--stage').trim() || '#e7e9f0'; requestRender(); }
 
@@ -141,8 +150,8 @@ const Ed = {
     const v = Ed.view;
     cl.setTransform(dpr * v.s, 0, 0, dpr * v.s, dpr * v.x, dpr * v.y);
     cl._dark = Ed.page().paper === 'dark';
-    if (act && act.kind === 'draw') drawStroke(cl, act.stroke);
-    if (act && act.kind === 'shape' && act.prev) drawStroke(cl, act.prev);
+    if (act && act.kind === 'draw') drawStroke(cl, act.pred ? { ...act.stroke, p: act.stroke.p.concat(act.pred) } : act.stroke, true);
+    if (act && act.kind === 'shape' && act.prev) drawStroke(cl, act.prev, true);
     if (act && act.kind === 'lasso' && act.poly.length > 2) {
       cl.save();
       cl.lineWidth = 1.6 / v.s; cl.setLineDash([6 / v.s, 5 / v.s]); cl.strokeStyle = '#5b5bf6'; cl.fillStyle = 'rgba(91,91,246,.07)';
@@ -172,13 +181,22 @@ const Ed = {
       cl.restore();
       placeSelBar(b);
     } else $('#selBar').classList.add('hidden');
-    // silgi imleci
-    const ep = act && act.kind === 'erase' ? act.cur : (hover && Ed.tool === 'eraser' ? hover : null);
-    if (ep) {
+    // imleç önizlemesi (kalem havada / silgi)
+    const hv = !act && hover ? hover : null;
+    const eraseCur = act && act.kind === 'erase' ? act.cur : (hv && (Ed.tool === 'eraser' || (hv.btn && buttonTool() === 'eraser')) ? [hv.x, hv.y] : null);
+    if (eraseCur) {
       cl.save(); cl.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const [sx, sy] = toScreen(ep[0], ep[1]);
-      cl.strokeStyle = 'rgba(30,30,40,.55)'; cl.lineWidth = 1.5; cl.fillStyle = 'rgba(255,255,255,.35)';
+      const [sx, sy] = toScreen(eraseCur[0], eraseCur[1]);
+      cl.strokeStyle = 'rgba(30,30,40,.6)'; cl.lineWidth = 1.5; cl.fillStyle = 'rgba(255,255,255,.4)';
       cl.beginPath(); cl.arc(sx, sy, Ed.opts.eraser.w / 2, 0, 6.2832); cl.fill(); cl.stroke(); cl.restore();
+    } else if (hv && hv.pen && (Ed.tool === 'pen' || Ed.tool === 'hl')) {
+      const o = Ed.tool === 'hl' ? Ed.opts.hl : Ed.opts.pen;
+      const r = Math.max(1.5, (Ed.tool === 'hl' ? o.w / 2 : o.w / 2 * (PEN_STYLES[o.st] || PEN_STYLES.fountain).f(0.5)) * v.s);
+      cl.save(); cl.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const [sx, sy] = toScreen(hv.x, hv.y);
+      cl.globalAlpha = Ed.tool === 'hl' ? 0.5 : 0.75; cl.fillStyle = o.c;
+      cl.beginPath(); cl.arc(sx, sy, r, 0, 6.2832); cl.fill();
+      cl.globalAlpha = 0.6; cl.strokeStyle = '#fff'; cl.lineWidth = 1; cl.stroke(); cl.restore();
     }
     // lazer
     if (Ed.laser.length) {
@@ -296,7 +314,8 @@ const Ed = {
     const o = Ed.opts, t = Ed.tool;
     const setPenColor = (c, live) => { o.pen.c = c; if (!live) { saveToolOpts(); setTool(t); } else { const ab = $(`#tools .tool[data-tool="${t}"]`); ab && ab.style.setProperty('--tc', c); } };
     if (t === 'pen') {
-      box.append(swatches(PEN_COLORS, o.pen.c, setPenColor), sizeCtl(o.pen.w, 0.5, 20, 0.5, v => { o.pen.w = v; saveToolOpts(); }, o.pen.c === '#ffffff' ? '#999' : o.pen.c));
+      box.append(seg(Object.entries(PEN_STYLES).map(([k, v]) => [k, v.name, v.icon]), o.pen.st || 'fountain', k => { o.pen.st = k; saveToolOpts(); buildOpts(); }),
+        swatches(PEN_COLORS, o.pen.c, setPenColor), sizeCtl(o.pen.w, 0.5, 20, 0.5, v => { o.pen.w = v; saveToolOpts(); }, o.pen.c === '#ffffff' ? '#999' : o.pen.c));
     } else if (t === 'hl') {
       box.append(swatches(HL_COLORS, o.hl.c, (c, live) => { o.hl.c = c; if (!live) { saveToolOpts(); setTool('hl'); } }), sizeCtl(o.hl.w, 8, 60, 1, v => { o.hl.w = v; saveToolOpts(); }, o.hl.c));
     } else if (t === 'eraser') {
@@ -304,10 +323,12 @@ const Ed = {
         sizeCtl(o.eraser.w, 8, 90, 1, v => { o.eraser.w = v; saveToolOpts(); }));
     } else if (t === 'shape') {
       box.append(seg(SHAPES.map(([k, n]) => [k, n, k]), o.shape.kind, k => { o.shape.kind = k; saveToolOpts(); buildOpts(); }),
+        seg([['0', 'Dolgusuz'], ['1', 'Dolgulu']], o.shape.fill ? '1' : '0', v => { o.shape.fill = v === '1'; saveToolOpts(); buildOpts(); }),
         swatches(PEN_COLORS.slice(0, 6), o.pen.c, setPenColor), sizeCtl(o.shape.w, 1, 16, 0.5, v => { o.shape.w = v; saveToolOpts(); }, o.pen.c));
     } else if (t === 'text') {
       box.append(swatches(PEN_COLORS, o.pen.c, setPenColor), h('span', { class: 'hint' }, 'Yazı eklemek için sayfaya dokun'));
     } else if (t === 'lasso') {
+      if (Ed.clip) box.append(h('button', { class: 'btn small primary', onclick: () => paste() }, h('span', { html: icon('paste') }), 'Yapıştır'));
       box.append(h('span', { class: 'hint' }, 'Seçmek için etrafını çiz • taşı • köşeden büyüt'));
     } else if (t === 'laser') {
       box.append(h('span', { class: 'hint' }, 'Göstermek için çiz — iz kendiliğinden kaybolur'));
@@ -315,8 +336,42 @@ const Ed = {
       box.append(h('span', { class: 'hint' }, 'Sürükleyerek kaydır • iki parmakla yakınlaştır'));
     }
   }
+  function eraserEnd(e) { return e.pointerType === 'pen' && ((e.buttons & 32) || e.button === 5); }
+  function penButton(e, sync) {
+    if (e.pointerType !== 'pen') return false;
+    if ((e.buttons & 2) || (e.buttons & 4) || e.button === 2) return true;
+    if (Ed.penBtn) return true;
+    if (sync) try { if (window.AndroidBridge && AndroidBridge.penButton) return !!AndroidBridge.penButton(); } catch (_) { }
+    return false;
+  }
+  function buttonTool() { const a = Settings.v.penButton || 'eraser'; return a === 'none' ? null : a; }
+  function noteButtonUse(t) {
+    if (Settings.v.penBtnSeen) return;
+    Settings.v.penBtnSeen = true; Settings.save();
+    toast(t === 'eraser' ? 'Kalem tuşu algılandı 👍 Tuşa basılı tutarak sil' : 'Kalem tuşu algılandı 👍');
+  }
+  function switchToButtonTool() {
+    const t = buttonTool();
+    if (t !== 'eraser' || !act || act.kind !== 'draw') return;
+    const a = act, s = a.stroke;
+    clearTimeout(a.holdT);
+    if (s.p.length >= 3) { Ed.page().items = [...Ed.page().items, s]; pushUndo(Ed.page().items.slice(0, -1)); requestRender(); updateUndo(); Ed.onChange && Ed.onChange(); }
+    const [x, y] = [s.p[s.p.length - 3], s.p[s.p.length - 2]];
+    act = { kind: 'erase', id: a.id, ptype: 'pen', before: Ed.page().items, changed: false, r: Ed.opts.eraser.w / 2 / Ed.view.s, cur: [x, y], last: [x, y], byButton: true };
+    noteButtonUse('eraser');
+    renderLive();
+  }
   function isPenOnly() { const m = Settings.v.penMode; return m === 'on' || (m === 'auto' && Ed.penSeen); }
-  function updatePenPill() { $('#penPill').classList.toggle('hidden', !isPenOnly()); }
+  function updatePenPill() {
+    const pill = $('#penPill');
+    pill.classList.toggle('hidden', !(Ed.penSeen || Settings.v.penMode === 'on'));
+    pill.classList.toggle('off', !isPenOnly());
+    pill.lastChild.textContent = isPenOnly() ? 'Kalem modu' : 'Parmakla çizim';
+  }
+  $('#penPill').addEventListener('click', () => {
+    Settings.v.penMode = isPenOnly() ? 'off' : 'on'; Settings.save(); updatePenPill();
+    toast(isPenOnly() ? 'Kalem modu: parmakla kaydır, kalemle yaz' : 'Parmakla da çizebilirsin');
+  });
   Ed.updatePenPill = updatePenPill;
 
   /* ---------- işaretçi olayları ---------- */
@@ -344,7 +399,14 @@ const Ed = {
         else if (act && act.kind === 'pan') act = null;
         startPinch(touches); return;
       }
-      if (touches.length > 2) return;
+      if (touches.length === 3) {
+        const v0 = act && act.v0;
+        if (act && act.kind === 'pinch') endGesture();
+        if (v0) Ed.view = { ...v0 };
+        act = { kind: 'tri', ptype: 'touch', t0: performance.now(), moved: false };
+        requestRender(); return;
+      }
+      if (touches.length > 3) return;
       if (isPenOnly() || Ed.tool === 'hand') { startPan(P); return; }
     }
     if (e.pointerType === 'mouse') {
@@ -352,10 +414,19 @@ const Ed = {
       if (e.button !== 0) return;
     }
     if (act) return;
-    let tool = Ed.tool;
+    let tool = Ed.tool, byButton = false;
+    if (eraserEnd(e)) { tool = 'eraser'; byButton = true; }
+    else if (penButton(e, true) && buttonTool()) { tool = buttonTool(); byButton = true; noteButtonUse(tool); }
     if (tool === 'hand') { startPan(P); return; }
-    if (e.pointerType === 'pen' && ((e.buttons & 32) || (e.buttons & 2))) tool = 'eraser';
+    // seçim varken başka araçla: seçimin içine dokunmak taşır
+    if (Ed.sel && tool !== 'lasso') {
+      const [x, y] = toPage(e.clientX, e.clientY), b = Ed.sel.box, pad = 8 / Ed.view.s;
+      if (Math.hypot(x - (b.x + b.w + pad), y - (b.y + b.h + pad)) < 26 / Ed.view.s) { act = { kind: 'scale', id: P.id, ptype: P.type, f: 1 }; requestRender(); return; }
+      if (boxHit(b, x, y, pad + 6 / Ed.view.s)) { act = { kind: 'move', id: P.id, ptype: P.type, x0: x, y0: y, dx: 0, dy: 0 }; requestRender(); return; }
+      clearSel(true);
+    }
     startTool(tool, e, P);
+    if (act) act.byButton = byButton;
   }
   function startPan(P) {
     act = { kind: 'pan', ptype: P.type, id: P.id, lx: P.x, ly: P.y, v0: { ...Ed.view }, t0: performance.now(), moved: false };
@@ -381,10 +452,10 @@ const Ed = {
     const pg = Ed.page();
     if (tool === 'pen' || tool === 'hl') {
       const o = tool === 'hl' ? Ed.opts.hl : Ed.opts.pen;
-      act = { kind: 'draw', id: P.id, ptype: P.type, tool, stroke: { t: 's', id: uid(), tool, c: o.c, w: o.w, p: [] }, lastPr: null, anchor: [P.x, P.y] };
-      if (P.type !== 'pen') act.stroke.np = true;
+      act = { kind: 'draw', id: P.id, ptype: P.type, tool, stroke: { t: 's', id: uid(), tool, c: o.c, w: o.w, p: [] }, lastPr: null, anchor: [P.x, P.y], pred: null };
+      if (tool === 'pen') act.stroke.st = o.st || 'fountain';
       pushPt(e);
-      if (tool === 'pen' && Settings.v.holdShape) armHold();
+      if (Settings.v.holdShape) armHold();
       renderLive();
     } else if (tool === 'eraser') {
       act = { kind: 'erase', id: P.id, ptype: P.type, before: pg.items, changed: false, r: Ed.opts.eraser.w / 2 / Ed.view.s, cur: [x, y], last: [x, y] };
@@ -408,29 +479,50 @@ const Ed = {
       laserLoop();
     }
   }
+  const STAB = [1, 0.55, 0.36, 0.22];
   function pushPt(ce) {
-    const [x, y] = toPage(ce.clientX, ce.clientY);
-    let pr = 0.5;
+    const [rx, ry] = toPage(ce.clientX, ce.clientY);
+    const now = ce.timeStamp || performance.now();
+    let pr;
     if (act.ptype === 'pen') {
       pr = ce.pressure || 0;
       if (pr <= 0) pr = act.lastPr == null ? 0.35 : act.lastPr;
       pr = act.lastPr == null ? pr : act.lastPr * 0.4 + pr * 0.6;
-      act.lastPr = pr;
+    } else {
+      // parmak/fare: hızdan basınç benzetimi
+      if (act.lastT == null) pr = 0.6;
+      else {
+        const dt = Math.max(1, now - act.lastT), v = Math.hypot(ce.clientX - act.lastCX, ce.clientY - act.lastCY) / dt;
+        pr = act.lastPr * 0.8 + clamp(0.95 - v * 0.3, 0.3, 0.95) * 0.2;
+      }
     }
+    act.lastPr = pr; act.lastT = now; act.lastCX = ce.clientX; act.lastCY = ce.clientY;
+    let x = rx, y = ry;
+    const k = STAB[clamp(Settings.v.stab | 0, 0, 3)];
+    if (k < 1 && act.fx != null) { x = act.fx + (rx - act.fx) * k; y = act.fy + (ry - act.fy) * k; }
+    act.fx = x; act.fy = y; act.rawX = rx; act.rawY = ry;
     const p = act.stroke.p, n = p.length;
     if (n) {
       const dx = x - p[n - 3], dy = y - p[n - 2], md = 0.9 / Ed.view.s;
-      if (dx * dx + dy * dy < md * md) return;
+      if (dx * dx + dy * dy < md * md) { if (pr > p[n - 1]) p[n - 1] = Math.round(pr * 100) / 100; return; }
     }
     p.push(r2(x), r2(y), Math.round(clamp(pr, 0.02, 1) * 100) / 100);
+  }
+  function predict(e) {
+    const pe = e.getPredictedEvents ? e.getPredictedEvents() : [];
+    if (!pe.length || act.snapped) { act.pred = null; return; }
+    const out = [], pr = act.lastPr || 0.5;
+    for (const q of pe.slice(0, 3)) { const [x, y] = toPage(q.clientX, q.clientY); out.push(r2(x), r2(y), pr); }
+    act.pred = out;
   }
   function armHold() {
     clearTimeout(act.holdT);
     const a = act;
     act.holdT = setTimeout(() => {
       if (act !== a || a.snapped) return;
-      const res = recognizeShape(a.stroke.p);
-      if (res) { a.stroke.p = res; a.stroke.np = true; a.snapped = true; renderLive(); try { navigator.vibrate && navigator.vibrate(12); } catch (_) { } }
+      let res = recognizeShape(a.stroke.p);
+      if (res && a.tool === 'hl') { const q = a.stroke.p; res = densify([[q[0], q[1]], [q[q.length - 3], q[q.length - 2]]]); }
+      if (res) { a.stroke.p = res; a.stroke.np = true; a.snapped = true; a.pred = null; renderLive(); try { navigator.vibrate && navigator.vibrate(12); } catch (_) { } }
     }, 600);
   }
   function eraseAt(x, y) {
@@ -454,9 +546,15 @@ const Ed = {
   function onMove(e) {
     const P = ptrs.get(e.pointerId);
     if (!P) {
-      if ((e.pointerType === 'mouse' || e.pointerType === 'pen') && Ed.tool === 'eraser' && Ed.nb) { rect = stage.getBoundingClientRect(); hover = toPage(e.clientX, e.clientY); requestLive(); }
+      if ((e.pointerType === 'mouse' || e.pointerType === 'pen') && Ed.nb) {
+        rect = stage.getBoundingClientRect();
+        const h = toPage(e.clientX, e.clientY);
+        hover = { x: h[0], y: h[1], pen: e.pointerType === 'pen', btn: e.pointerType === 'pen' && (penButton(e) || eraserEnd(e)) };
+        requestLive();
+      }
       return;
     }
+    hover = null;
     P.x = e.clientX; P.y = e.clientY;
     if (!act) return;
     const k = act.kind;
@@ -480,9 +578,11 @@ const Ed = {
     const [x, y] = toPage(e.clientX, e.clientY);
     if (k === 'draw') {
       if (act.snapped) return;
+      if (act.ptype === 'pen' && !act.byButton && (penButton(e) || eraserEnd(e)) && buttonTool() === 'eraser') { switchToButtonTool(); return; }
       const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
       if (evs.length) for (const ce of evs) pushPt(ce); else pushPt(e);
-      if (act.tool === 'pen' && Settings.v.holdShape && Math.hypot(P.x - act.anchor[0], P.y - act.anchor[1]) > 5) { act.anchor = [P.x, P.y]; armHold(); }
+      predict(e);
+      if (Settings.v.holdShape && Math.hypot(P.x - act.anchor[0], P.y - act.anchor[1]) > 5) { act.anchor = [P.x, P.y]; armHold(); }
       requestLive();
     } else if (k === 'erase') {
       act.cur = [x, y]; eraseAt(x, y); requestLive();
@@ -498,6 +598,7 @@ const Ed = {
     } else if (k === 'shape') {
       act.x1 = x; act.y1 = y;
       act.prev = { t: 's', id: 'prev', tool: 'pen', c: Ed.opts.pen.c, w: Ed.opts.shape.w, np: true, p: shapePoints(Ed.opts.shape.kind, act.x0, act.y0, x, y, Ed.opts.shape.w) };
+      if (Ed.opts.shape.fill && CLOSED_SHAPES.includes(Ed.opts.shape.kind)) act.prev.fc = Ed.opts.pen.c + '38';
       requestLive();
     } else if (k === 'laser') {
       Ed.laser.push({ x, y, g: act.g, t: performance.now() });
@@ -510,6 +611,13 @@ const Ed = {
     ptrs.delete(e.pointerId);
     if (!act) return;
     const k = act.kind;
+    if (k === 'tri') {
+      if ([...ptrs.values()].some(p => p.type === 'touch')) return;
+      const quick = performance.now() - act.t0 < 450;
+      act = null; renderLive();
+      if (quick) { redo(); toast('Yinelendi'); }
+      return;
+    }
     if (k === 'pinch') {
       if (!act.ids.includes(e.pointerId)) return;
       const quick = !act.moved && performance.now() - act.t0 < 300 && e.type !== 'pointercancel';
@@ -523,6 +631,11 @@ const Ed = {
     if (k === 'draw') {
       clearTimeout(a.holdT);
       const s = a.stroke;
+      if (!a.snapped && a.rawX != null && s.p.length >= 3) {
+        const n = s.p.length;
+        if (Math.hypot(a.rawX - s.p[n - 3], a.rawY - s.p[n - 2]) > 0.5) s.p.push(r2(a.rawX), r2(a.rawY), Math.round((a.lastPr || 0.5) * 70) / 100);
+      }
+      a.pred = null;
       if (s.p.length >= 3) commit([...Ed.page().items, s]); else renderLive();
     } else if (k === 'erase') {
       if (a.changed) { pushUndo(a.before); changed(); } else renderLive();
@@ -538,6 +651,7 @@ const Ed = {
     } else if (k === 'shape') {
       if (Math.hypot(a.x1 - a.x0, a.y1 - a.y0) > 4) {
         const s = { t: 's', id: uid(), tool: 'pen', c: Ed.opts.pen.c, w: Ed.opts.shape.w, np: true, p: shapePoints(Ed.opts.shape.kind, a.x0, a.y0, a.x1, a.y1, Ed.opts.shape.w) };
+        if (Ed.opts.shape.fill && CLOSED_SHAPES.includes(Ed.opts.shape.kind)) s.fc = Ed.opts.pen.c + '38';
         commit([...Ed.page().items, s]);
       } else renderLive();
     } else if (k === 'tap') {
@@ -616,11 +730,45 @@ const Ed = {
         body: h('div', { class: 'colors' }, all.map(c => h('button', {
           class: 'sw', style: { background: c }, onclick: () => {
             close();
-            applySelTransform(it => it.t === 'i' ? { ...it, id: uid() } : { ...it, id: uid(), c });
+            applySelTransform(it => it.t === 'i' ? { ...it, id: uid() } : { ...it, id: uid(), c, ...(it.fc ? { fc: c + '38' } : {}) });
           },
         }))),
       });
     } else if (a === 'ai') { App.openAI(true); }
+    else if (a === 'copy') { Ed.clip = JSON.parse(JSON.stringify(selItems())); toast('Kopyalandı'); buildOpts(); }
+    else if (a === 'cut') { Ed.clip = JSON.parse(JSON.stringify(selItems())); const ids = Ed.sel.ids; clearSel(true); commit(Ed.page().items.filter(it => !ids.has(it.id))); toast('Kesildi — Kement aracından yapıştırabilirsin'); buildOpts(); }
+    else if (a === 'ocr') { selToText(); }
+  }
+  function paste() {
+    if (!Ed.clip || !Ed.clip.length) return;
+    const ub = unionBox(Ed.clip), [cx, cy] = viewCenter();
+    const dx = cx - (ub.x + ub.w / 2), dy = cy - (ub.y + ub.h / 2);
+    const items = Ed.clip.map(it => transformItem(it, dx, dy));
+    commit([...Ed.page().items, ...items]);
+    setTool('lasso'); setSel(items);
+  }
+  Ed.paste = paste;
+  async function selToText() {
+    if (!AI.hasKey()) { toast('Önce yapay zekâyı aç'); App.openAI(false); return; }
+    const strokes = selItems().filter(it => it.t === 's');
+    if (!strokes.length) { toast('Seçimde el yazısı yok'); return; }
+    const box = unionBox(strokes), pg = Ed.page();
+    toast('Yazıya çevriliyor…');
+    try {
+      const img = await Ed.snapshot(true);
+      let text = await AI.ask({ prompt: 'Bu görüntüdeki el yazısını aynen düz metne çevir. Satır yapısını koru. SADECE metni yaz; açıklama, tırnak veya markdown ekleme. Matematik varsa düz metinle yaz.', image: img });
+      text = plainText(text).replace(/^["'`]+|["'`]+$/g, '').trim();
+      if (!text) throw new Error('Yazı okunamadı');
+      if (Ed.page() !== pg) return;
+      const lines = text.split('\n').length;
+      const size = clamp(Math.round(box.h / lines / 1.35), 14, 72);
+      const ids = new Set(strokes.map(s => s.id));
+      const it = { t: 'x', id: uid(), x: r2(box.x), y: r2(box.y), w: r2(clamp(Math.max(box.w + 40, 220), 160, PAGE_W - box.x - 20)), s: size, c: strokes[0].c === '#ffffff' ? '#1e1e24' : strokes[0].c, f: 'sans', v: text };
+      clearSel(true);
+      commit([...pg.items.filter(x => !ids.has(x.id)), it]);
+      setSel([it]);
+      toast('Yazıya çevrildi ✓ (Geri al ile eski haline dönebilirsin)');
+    } catch (e) { toast(e.message, 4000); }
   }
 
   /* ---------- yazı ---------- */
@@ -634,9 +782,12 @@ const Ed = {
     editText(null, x, y);
   }
   function editText(item, x, y) {
-    const st = { s: item ? item.s : Ed.opts.text.s, c: item ? item.c : Ed.opts.pen.c, b: item ? !!item.b : false };
+    const st = { s: item ? item.s : Ed.opts.text.s, c: item ? item.c : Ed.opts.pen.c, b: item ? !!item.b : false, f: item ? (item.f || 'sans') : (Ed.opts.text.f || 'sans') };
+    const fontWrap = h('div');
+    const drawFonts = () => { fontWrap.innerHTML = ''; fontWrap.append(seg(Object.entries(FONTS).map(([k, v]) => [k, v.name]), st.f, k => { st.f = k; drawFonts(); ta.style.fontFamily = FONTS[k].css; })); };
     const ta = h('textarea', { rows: 6, placeholder: 'Yazını buraya yaz…' });
     ta.value = item ? item.v : '';
+    drawFonts(); ta.style.fontFamily = (FONTS[st.f] || FONTS.sans).css; ta.style.fontSize = '17px';
     const prev = h('div', { class: 'note' });
     const sz = h('input', { type: 'range', min: 12, max: 96, step: 1, value: st.s, style: { flex: 1, accentColor: 'var(--accent)' } });
     const szl = h('span', { class: 'hint' }, st.s + ' px');
@@ -651,21 +802,21 @@ const Ed = {
     actions.push({
       label: 'Tamam', primary: true, onClick: () => {
         const v = ta.value.replace(/\s+$/, '');
-        Ed.opts.text.s = st.s; saveToolOpts();
+        Ed.opts.text.s = st.s; Ed.opts.text.f = st.f; saveToolOpts();
         if (item) {
           const items = Ed.page().items;
           if (!v) commit(items.filter(i => i !== item));
-          else commit(items.map(i => i === item ? { ...item, id: uid(), v, s: st.s, c: st.c, b: st.b } : i));
+          else commit(items.map(i => i === item ? { ...item, id: uid(), v, s: st.s, c: st.c, b: st.b, f: st.f } : i));
         } else if (v) {
           const w = clamp(PAGE_W - x - 30, 160, 700);
-          commit([...Ed.page().items, { t: 'x', id: uid(), x: r2(x), y: r2(y - st.s * 0.6), w, s: st.s, c: st.c, b: st.b, v }]);
+          commit([...Ed.page().items, { t: 'x', id: uid(), x: r2(x), y: r2(y - st.s * 0.6), w, s: st.s, c: st.c, b: st.b, f: st.f, v }]);
         }
       },
     });
     openModal({
       title: item ? 'Yazıyı düzenle' : 'Yazı ekle',
       body: h('div', null,
-        h('label', { class: 'field' }, ta),
+        h('label', { class: 'field' }, ta), fontWrap,
         h('div', { class: 'row', style: { flexWrap: 'nowrap' } }, h('span', { class: 'hint' }, 'Boyut'), sz, szl),
         h('div', { class: 'row', style: { margin: '10px 0' } }, cols, h('label', { class: 'chk' }, bold, 'Kalın')), prev),
       actions,

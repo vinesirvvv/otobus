@@ -250,29 +250,41 @@ const App = {
     openModal({ title: 'Sayfa arka planı', body: tpl, actions: [{ label: 'Tüm sayfalara', onClick: () => apply(true) }, { label: 'Bu sayfaya', primary: true, onClick: () => apply(false) }] });
   },
   moreMenu() {
+    const canShare = !!(window.AndroidBridge && AndroidBridge.share) || !!navigator.canShare;
     menuDlg('Diğer', [
+      Ed.clip ? { label: 'Yapıştır', icon: 'paste', onClick: () => Ed.paste() } : null,
       { label: 'Sayfa arka planı', icon: 'bg', onClick: () => this.bgDlg() },
+      canShare ? { label: 'Bu sayfayı paylaş (resim)', icon: 'share', onClick: () => this.exportPng(true) } : null,
+      canShare ? { label: 'Defteri paylaş (PDF)', icon: 'share', onClick: () => this.exportPdf(Ed.nb, true) } : null,
       { label: 'Bu sayfayı resim (PNG) olarak kaydet', icon: 'image', onClick: () => this.exportPng() },
       { label: 'Defteri PDF olarak kaydet', icon: 'file', onClick: () => this.exportPdf(Ed.nb) },
       { label: 'Ekrana sığdır', icon: 'fit', onClick: () => Ed.fitPage() },
+      { label: this.full ? 'Tam ekrandan çık' : 'Tam ekran', icon: 'full', onClick: () => this.toggleFull() },
       { label: 'Sayfayı temizle', icon: 'broom', danger: true, onClick: () => Ed.clearPage() },
       { label: 'Ayarlar', icon: 'settings', onClick: () => this.settingsDlg() },
     ]);
   },
-  async exportPng() {
+  toggleFull() {
+    this.full = !this.full;
+    if (window.AndroidBridge && AndroidBridge.setFullscreen) AndroidBridge.setFullscreen(this.full);
+    else if (this.full) { document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(() => { }); }
+    else if (document.fullscreenElement) document.exitFullscreen();
+  },
+  async exportPng(share) {
     toast('Hazırlanıyor…');
     const c = await renderPageCanvas(Ed.page(), 2, true);
     const blob = await canvasBlob(c, 'image/png');
-    await saveFile(blob, safeName(Ed.nb.title) + '-sayfa' + (Ed.pi + 1) + '.png');
+    const name = safeName(Ed.nb.title) + '-sayfa' + (Ed.pi + 1) + '.png';
+    if (share) await shareFile(blob, name); else await saveFile(blob, name);
   },
-  async exportPdf(nb) {
+  async exportPdf(nb, share) {
     await this.flushSave();
     const t = h('div', { class: 'note' }, 'Hazırlanıyor…');
     const close = openModal({ title: 'PDF', body: t });
     try {
       const blob = await buildPdf(nb.pages, (i, n) => { t.textContent = `Sayfa ${i} / ${n} hazırlanıyor…`; });
       close();
-      await saveFile(blob, safeName(nb.title) + '.pdf');
+      if (share) await shareFile(blob, safeName(nb.title) + '.pdf'); else await saveFile(blob, safeName(nb.title) + '.pdf');
     } catch (e) { close(); toast('PDF oluşturulamadı: ' + e.message, 4000); }
   },
 
@@ -286,6 +298,10 @@ const App = {
     // kalem
     const penSel = h('select', null, [['auto', 'Otomatik (kalem görülünce açılır)'], ['on', 'Her zaman açık'], ['off', 'Kapalı (parmakla da çiz)']].map(([v, n]) => h('option', { value: v }, n)));
     penSel.value = S.penMode; penSel.onchange = () => { S.penMode = penSel.value; Settings.save(); Ed.updatePenPill(); };
+    const penBtnSel = h('select', null, [['eraser', 'Silgi (basılı tutunca)'], ['lasso', 'Seçim (kement)'], ['hl', 'Fosforlu kalem'], ['none', 'Hiçbir şey']].map(([v, n]) => h('option', { value: v }, n)));
+    penBtnSel.value = S.penButton || 'eraser'; penBtnSel.onchange = () => { S.penButton = penBtnSel.value; Settings.save(); };
+    const stabSel = h('select', null, [['0', 'Kapalı'], ['1', 'Hafif'], ['2', 'Orta'], ['3', 'Güçlü']].map(([v, n]) => h('option', { value: v }, n)));
+    stabSel.value = String(S.stab == null ? 1 : S.stab); stabSel.onchange = () => { S.stab = +stabSel.value; Settings.save(); };
     // yapay zekâ
     const prov = h('select', null, h('option', { value: 'gemini' }, 'Google Gemini (ücretsiz anahtar)'), h('option', { value: 'claude' }, 'Anthropic Claude'));
     prov.value = S.ai.provider;
@@ -357,6 +373,14 @@ const App = {
     };
     drawSync();
     const body = h('div', null,
+      h('div', { class: 'set-sec' }, h('h4', { html: icon('pen') + 'Kalem ve dokunma' }),
+        h('label', { class: 'field' }, h('span', null, 'Sadece kalemle çiz (avuç içi koruması)'), penSel),
+        h('label', { class: 'field' }, h('span', null, 'Kalemin yan tuşu'), penBtnSel),
+        h('p', { class: 'note', style: { marginTop: '-4px' } }, 'Tuşa basılı tutarak sayfaya dokun. Kalemin arka ucu (varsa) her zaman silgidir.'),
+        h('label', { class: 'field' }, h('span', null, 'Titreme düzeltme (daha düzgün çizgi)'), stabSel),
+        sw('İki parmakla dokun = geri al, üç parmak = yinele', () => S.twoFingerUndo, v => { S.twoFingerUndo = v; }),
+        sw('Düşük gecikmeli çizim', () => S.lowLatency !== false, v => { S.lowLatency = v; toast('Uygulamayı yeniden açınca geçerli olur'); }, 'Kalem ucunu daha hızlı takip eder. Ekranda titreme olursa kapat.'),
+        sw('Basılı tutunca şekli düzelt', () => S.holdShape, v => { S.holdShape = v; }, 'Çizgi, daire, kare çizip sonunda kalemi bir an tut — düzgün şekle dönüşür.')),
       h('div', { class: 'set-sec', id: 'secAI' },
         h('h4', { html: icon('sparkles') + 'Yapay zekâ' }),
         h('label', { class: 'field' }, h('span', null, 'Sağlayıcı'), prov),
@@ -365,10 +389,6 @@ const App = {
         h('label', { class: 'field' }, h('span', null, 'Model (boş bırakırsan otomatik seçilir)'), model),
         h('div', { class: 'row' }, test), aiSt),
       h('div', { class: 'set-sec', id: 'secSync' }, h('h4', { html: icon('cloud') + 'Senkronizasyon' }), syncBox),
-      h('div', { class: 'set-sec' }, h('h4', { html: icon('pen') + 'Kalem ve dokunma' }),
-        h('label', { class: 'field' }, h('span', null, 'Sadece kalemle çiz (avuç içi koruması)'), penSel),
-        sw('İki parmakla dokun = geri al', () => S.twoFingerUndo, v => { S.twoFingerUndo = v; }),
-        sw('Basılı tutunca şekli düzelt', () => S.holdShape, v => { S.holdShape = v; }, 'Çizgi, daire, kare çizip sonunda kalemi bir an tut — düzgün şekle dönüşür.')),
       h('div', { class: 'set-sec' }, h('h4', { html: icon('moon') + 'Görünüm' }),
         sw('Koyu tema', () => S.dark, v => { S.dark = v; document.body.classList.toggle('dark', v); Ed.refreshTheme(); })),
       h('div', { class: 'set-sec' }, h('h4', { html: icon('download') + 'Yedek' }),

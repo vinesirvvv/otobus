@@ -5,7 +5,7 @@ const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const PAGE_W = 1000, PAGE_H = 1414;
-const APP_VERSION = '1.0';
+const APP_VERSION = '2.0';
 
 function h(tag, attrs, ...kids) {
   const el = document.createElement(tag);
@@ -75,6 +75,15 @@ const ICONS = {
   'rename': '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 20h7"/>',
   'cam': '<rect x="3" y="7" width="18" height="13" rx="2.5"/><circle cx="12" cy="13.5" r="3.5"/><path d="M8.5 7l1.5-3h4l1.5 3"/>',
   'github': '<path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 00-1.3-3.2 4.2 4.2 0 00-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 00-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 00-.1 3.2A4.6 4.6 0 004 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/>',
+  'nib': '<path d="M12 2.5l5.5 7.5L12 21.5 6.5 10z"/><circle cx="12" cy="11.5" r="1.4"/><path d="M12 13v8.5"/>',
+  'ball': '<path d="M17.5 3l3.5 3.5L8.5 19 4 20l1-4.5z"/><path d="M15 5.5L18.5 9"/>',
+  'brush': '<path d="M20.5 3.5c-3 .8-8.5 5.5-10.5 8.5l2 2c3-2 7.7-7.5 8.5-10.5z"/><path d="M9.5 13.5c-2.6 0-4.5 1.6-4.5 4 0 1.5-.8 2.4-2 3 3.4 1 7.5.4 8.8-2.8"/>',
+  'pencil': '<path d="M16.5 3.5l4 4L8 20H4v-4z"/><path d="M14 6l4 4"/><path d="M4 16l4 4" stroke-dasharray="1.5 2"/>',
+  'paste': '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 10h6M9 14h6"/>',
+  'scissors': '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.6 7.6L20 18M8.6 16.4L20 6"/>',
+  'ocr': '<path d="M4 7V5a1 1 0 011-1h2M17 4h2a1 1 0 011 1v2M20 17v2a1 1 0 01-1 1h-2M7 20H5a1 1 0 01-1-1v-2"/><path d="M8 9h8M12 9v7"/>',
+  'share': '<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/>',
+  'full': '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>',
   'key': '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/>',
 };
 function icon(name) {
@@ -89,6 +98,9 @@ const DEFAULT_SETTINGS = {
   penMode: 'auto',        // auto | on | off  (sadece kalemle çizim)
   twoFingerUndo: true,
   holdShape: true,
+  penButton: 'eraser',   // eraser | lasso | hl | none  (kalem yan tuşu)
+  stab: 1,               // titreme düzeltme 0-3
+  lowLatency: true,
   dark: false,
   ai: { provider: 'gemini', keys: { gemini: '', claude: '' }, model: { gemini: '', claude: '' } },
   sync: { token: '', repo: 'kalem-ai-notlarim', owner: '', auto: true, last: 0 },
@@ -159,7 +171,9 @@ function metaOf(nb) {
 /* ---------- bildirim, pencereler ---------- */
 function toast(msg, ms = 2600) {
   const t = h('div', { class: 'toast' }, msg);
-  $('#toasts').append(t);
+  const box = $('#toasts');
+  while (box.children.length >= 2) box.firstChild.remove();
+  box.append(t);
   setTimeout(() => { t.style.transition = 'opacity .3s'; t.style.opacity = '0'; setTimeout(() => t.remove(), 320); }, ms);
 }
 const Modals = [];
@@ -239,6 +253,18 @@ async function saveFile(blob, name) {
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 4000);
   toast('İndirildi: ' + name);
+}
+async function shareFile(blob, name) {
+  if (window.AndroidBridge && AndroidBridge.share) {
+    const b64 = await blobToBase64(blob);
+    if (!AndroidBridge.share(b64, name, blob.type || 'application/octet-stream')) toast('Paylaşılamadı');
+    return;
+  }
+  try {
+    const f = new File([blob], name, { type: blob.type });
+    if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: name }); return; }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  await saveFile(blob, name);
 }
 function openUrl(url) {
   if (window.AndroidBridge && AndroidBridge.openUrl) AndroidBridge.openUrl(url);

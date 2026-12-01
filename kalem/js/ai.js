@@ -14,6 +14,8 @@ const AI = {
     explain: 'Sayfada ne olduğunu açıkla; konu bir dersse basitçe anlat.',
     ideas: 'Sayfadaki konuya/çizime bakarak geliştirmek için yaratıcı fikirler ver (maddeler halinde).',
     en: 'Sayfadaki yazıyı İngilizceye çevir. Sadece çeviriyi yaz.',
+    check: 'Sayfadaki çözümleri, cevapları veya bilgileri kontrol et. Hata varsa nerede olduğunu ve doğrusunu kısaca söyle; her şey doğruysa bunu belirt.',
+    quiz: 'Sayfadaki konudan 5 soruluk kısa bir test hazırla (çoktan seçmeli olabilir). Cevap anahtarını en sonda ver.',
   },
   provider() { return Settings.v.ai.provider; },
   key() { return (Settings.v.ai.keys[this.provider()] || '').trim(); },
