@@ -8,7 +8,8 @@ Tablet için yapay zekâlı yazı ve çizim defteri.
 - Kalemin yan tuşu = silgi (ayarlanabilir), kalemin arka ucu = silgi
 - Fosforlu kalem, silgi, kement (seç/taşı/büyüt/kopyala/kes/yapıştır), dolgulu şekiller, yazı tipleri, lazer işaretçi
 - Basılı tutunca şekil düzeltme, iki parmak = geri al, üç parmak = yinele, avuç içi koruması
-- El yazısını yerinde yazıya çevirme (AI)
+- El yazısını yerinde yazıya çevirme, zihin haritası, sesli okuma (AI, akışlı ve hızlı yanıt)
+- Yeni tasarım: yüzen araç çubukları, açık/koyu/sistem tema, vurgu rengi, favoriler, liste/ızgara, kapak simgeleri, PIN kilidi
 - Defterler, sayfalar, 8 sayfa şablonu (Cornell, milimetrik, nota…), PNG/PDF kaydetme ve paylaşma, tam ekran, yedekleme
 - Yapay zekâ: el yazısını yazıya çevirme, özet, soru çözme, yazım düzeltme, çeviri, çizdirme (Gemini veya Claude)
 - GitHub üzerinden cihazlar arası senkronizasyon (gizli depo)

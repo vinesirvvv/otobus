@@ -79,22 +79,25 @@ const Ed = {
   }
 
   /* ---------- görünüm ---------- */
+  function topInset() { const b = $('#edBar'); return b ? Math.min(ch * 0.4, b.offsetHeight) : 0; }
+  Ed.topInset = topInset;
   function fitWidthView() {
     const s = clamp((cw - 32) / PAGE_W, MIN_S, 1.4);
-    return { s, x: (cw - PAGE_W * s) / 2, y: 16 };
+    return { s, x: (cw - PAGE_W * s) / 2, y: topInset() + 10 };
   }
   function fitWidth() { Ed.view = fitWidthView(); clampView(); requestRender(); renderLive(); updateZoom(); }
   function fitPage() {
-    const s = clamp(Math.min((cw - 32) / PAGE_W, (ch - 90) / PAGE_H), MIN_S, MAX_S);
-    Ed.view = { s, x: (cw - PAGE_W * s) / 2, y: Math.max(12, (ch - 70 - PAGE_H * s) / 2) };
+    const top = topInset() + 10;
+    const s = clamp(Math.min((cw - 32) / PAGE_W, (ch - top - 80) / PAGE_H), MIN_S, MAX_S);
+    Ed.view = { s, x: (cw - PAGE_W * s) / 2, y: Math.max(top, top + (ch - top - 70 - PAGE_H * s) / 2) };
     requestRender(); renderLive(); updateZoom();
   }
   Ed.fitWidth = fitWidth; Ed.fitPage = fitPage;
   function clampView() {
     const v = Ed.view, m = 40, pw = PAGE_W * v.s, ph = PAGE_H * v.s;
     v.x = pw + 2 * m <= cw ? clamp(v.x, m, cw - pw - m) : clamp(v.x, cw - pw - m, m);
-    const mb = 80;
-    v.y = ph + m + mb <= ch ? clamp(v.y, m / 2, ch - ph - mb) : clamp(v.y, ch - ph - mb, m);
+    const mb = 80, top = topInset() + 8;
+    v.y = ph + top + mb <= ch ? clamp(v.y, top, ch - ph - mb) : clamp(v.y, ch - ph - mb, top);
   }
   function updateZoom() { $('#zoomPill').textContent = Math.round(Ed.view.s * 100) + '%'; }
   const toPage = (cx, cy) => [(cx - rect.left - Ed.view.x) / Ed.view.s, (cy - rect.top - Ed.view.y) / Ed.view.s];
@@ -235,7 +238,7 @@ const Ed = {
     const bw = bar.offsetWidth || 330, bh = bar.offsetHeight || 42;
     let x = b.x * v.s + v.x + (b.w * v.s) / 2 - bw / 2;
     let y = b.y * v.s + v.y - pad - bh - 50;
-    if (y < 8) y = (b.y + b.h) * v.s + v.y + pad + 16;
+    if (y < topInset() + 6) y = (b.y + b.h) * v.s + v.y + pad + 16;
     if (y > ch - bh - 70) y = Math.max(8, ch - bh - 70);
     x = clamp(x, 8, Math.max(8, cw - bw - 8));
     bar.style.left = x + 'px'; bar.style.top = y + 'px';
@@ -985,7 +988,7 @@ const Ed = {
     if (useSel && Ed.sel) {
       const b = Ed.sel.box, m = 24;
       const x0 = clamp(b.x - m, 0, PAGE_W), y0 = clamp(b.y - m, 0, PAGE_H), x1 = clamp(b.x + b.w + m, 0, PAGE_W), y1 = clamp(b.y + b.h + m, 0, PAGE_H);
-      const sc = clamp(1200 / Math.max(x1 - x0, y1 - y0), 0.5, 3);
+      const sc = clamp(1000 / Math.max(x1 - x0, y1 - y0), 0.5, 3);
       const full = document.createElement('canvas');
       full.width = Math.max(1, Math.round((x1 - x0) * sc)); full.height = Math.max(1, Math.round((y1 - y0) * sc));
       await ensureImages(pg.items);
@@ -995,8 +998,8 @@ const Ed = {
       drawPageBg(g, pg);
       drawItems(g, selItems());
       c = full;
-    } else c = await renderPageCanvas(pg, 1.1, true);
-    const dataUrl = c.toDataURL('image/jpeg', 0.85);
+    } else c = await renderPageCanvas(pg, 0.85, true);
+    const dataUrl = c.toDataURL('image/jpeg', 0.8);
     return { mime: 'image/jpeg', b64: dataUrl.slice(dataUrl.indexOf(',') + 1), dataUrl };
   };
   Ed.clearPage = async function () {

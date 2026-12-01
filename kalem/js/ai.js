@@ -1,5 +1,5 @@
 'use strict';
-/* ===== Kalem AI — yapay zekâ ===== */
+/* ===== Kalem AI — yapay zekâ (akışlı, hızlı, yedekli) ===== */
 const AI = {
   SYSTEM: 'Sen "Kalem AI" adlı tablet not ve çizim uygulamasının içindeki yardımcı yapay zekâsın. ' +
     'Kullanıcı tabletinde kalemle yazıp çiziyor; sana sayfasının (ya da seçtiği bölümün) görüntüsü gönderilebilir. ' +
@@ -20,22 +20,31 @@ const AI = {
   provider() { return Settings.v.ai.provider; },
   key() { return (Settings.v.ai.keys[this.provider()] || '').trim(); },
   hasKey() { return !!this.key(); },
+  onProgress: null,
+  progress(t) { try { this.onProgress && this.onProgress(t); } catch (_) { } },
 
   async model() {
     const p = this.provider(), m = Settings.v.ai.model;
     if (m[p]) return m[p].startsWith('auto:') ? m[p].slice(5) : m[p];
-    if (p === 'gemini') { const c = await this.geminiCandidates(); return c[0]; }
-    const found = await this.pickClaude();
-    m[p] = 'auto:' + found; Settings.save();
-    return found;
+    const c = await this.candidates();
+    return c[0];
   },
   _cands: null,
+  async candidates() {
+    const p = this.provider();
+    if (this._cands && this._cands.key === this.key() && this._cands.p === p) return this._cands.list;
+    let list;
+    if (p === 'gemini') list = await this.geminiCandidates();
+    else list = [await this.pickClaude(), 'claude-haiku-5-5', 'claude-sonnet-5-5'];
+    list = [...new Set(list)];
+    this._cands = { key: this.key(), p, list };
+    return list;
+  },
   async geminiCandidates() {
-    if (this._cands && this._cands.key === this.key()) return this._cands.list;
     let names = [];
     try {
       this.progress('Google’a bağlanılıyor…');
-      const r = await netFetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000&key=' + encodeURIComponent(this.key()), {}, 20000);
+      const r = await netFetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000&key=' + encodeURIComponent(this.key()), {}, 15000);
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { const e = apiError(j, r.status); if (e.keyError || r.status === 403) throw e; }
       else names = (j.models || []).filter(x => (x.supportedGenerationMethods || []).includes('generateContent')).map(x => x.name.replace(/^models\//, ''));
@@ -45,144 +54,209 @@ const AI = {
     }
     const ver = n => parseFloat((n.match(/gemini-([\d.]+)/) || [0, 0])[1]) || 0;
     const desc = (a, b) => ver(b) - ver(a) || a.length - b.length;
-    const ok = n => /^gemini-/.test(n) && !/(image|tts|live|audio|embed|thinking|learnlm|native|computer|robotics|veo|imagen)/.test(n);
-    const flash = names.filter(n => ok(n) && /flash/.test(n) && !/lite/.test(n) && !/(preview|exp)/.test(n)).sort(desc);
-    const lite = names.filter(n => ok(n) && /flash-lite/.test(n) && !/(preview|exp)/.test(n)).sort(desc);
+    const ok = n => /^gemini-/.test(n) && !/(image|tts|live|audio|embed|thinking|learnlm|native|computer|robotics|veo|imagen|cyber)/.test(n);
+    const flash = names.filter(n => ok(n) && /flash/.test(n) && !/lite/.test(n) && !/(preview|exp|latest)/.test(n)).sort(desc);
+    const lite = names.filter(n => ok(n) && /flash-lite/.test(n) && !/(preview|exp|latest)/.test(n)).sort(desc);
     const prev = names.filter(n => ok(n) && /flash/.test(n) && /(preview|exp)/.test(n)).sort(desc);
-    const gemma = names.filter(n => /^gemma-/.test(n) && !/(embed|e2b|1b)/.test(n)).sort((a, b) => b.localeCompare(a));
-    const aliases = ['gemini-flash-latest', 'gemini-flash-lite-latest'];
-    let list = [...flash.filter(n => !aliases.includes(n)), 'gemini-flash-latest', ...lite.filter(n => !aliases.includes(n)), 'gemini-flash-lite-latest', ...prev, ...gemma];
-    if (names.length) list = list.filter(n => names.includes(n) || aliases.includes(n));
-    else list = ['gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
-    list = [...new Set(list)];
-    this._cands = { key: this.key(), list };
+    const has = n => !names.length || names.includes(n);
+    // 1. en iyi flash, 2. hızlı lite (yedek yarışçı), sonra diğerleri
+    let list = [];
+    if (flash[0]) list.push(flash[0]);
+    if (lite[0]) list.push(lite[0]); else if (has('gemini-flash-lite-latest')) list.push('gemini-flash-lite-latest');
+    if (has('gemini-flash-latest')) list.push('gemini-flash-latest');
+    list.push(...flash.slice(1), ...lite.slice(1));
+    if (has('gemini-flash-lite-latest')) list.push('gemini-flash-lite-latest');
+    list.push(...prev);
+    if (!names.length) list = ['gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.1-flash-lite'];
     return list;
   },
   async pickClaude() {
     try {
-      const r = await netFetch('https://api.anthropic.com/v1/models?limit=100', { headers: this.claudeHeaders() }, 20000);
+      const r = await netFetch('https://api.anthropic.com/v1/models?limit=100', { headers: this.claudeHeaders() }, 15000);
       const j = await r.json();
       if (!r.ok) throw apiError(j, r.status);
       const ids = (j.data || []).map(m => m.id);
-      const sonnet = ids.find(i => i.includes('sonnet'));
-      if (sonnet) return sonnet;
-      if (ids.length) return ids[0];
+      return ids.find(i => i.includes('sonnet')) || ids[0] || 'claude-sonnet-5-5';
     } catch (e) { if (e.keyError) throw e; }
     return 'claude-sonnet-5-5';
   },
   claudeHeaders() {
     return { 'x-api-key': this.key(), 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true', 'content-type': 'application/json' };
   },
-  onProgress: null,
-  progress(t) { try { this.onProgress && this.onProgress(t); } catch (_) { } },
   retryable(e) {
     if (e.keyError) return false;
-    if ([404, 429, 500, 502, 503, 504].includes(e.status)) return true;
-    return e.status === 400 && /(model|not supported|not found|instruction|modality|image)/i.test(e.raw || '');
+    if (e.timeout || [404, 429, 500, 502, 503, 504].includes(e.status)) return true;
+    return e.status === 400 && /(model|not supported|not found|instruction|modality|image|thinking)/i.test(e.raw || '');
   },
 
-  /* history: [{role:'user'|'assistant', text}] ; image: {mime,b64} */
-  async ask({ history = [], prompt, image, system }) {
+  /* Tek modele akışlı istek. Dönüş: { first: Promise, done: Promise<text>, cancel(), text() } */
+  stream(model, history, prompt, image, sys, onText, think = true) {
+    const p = this.provider();
+    let text = '', streamErr = null, safety = false, firstRes;
+    const first = new Promise(r => { firstRes = r; });
+    let url, headers, body;
+    if (p === 'gemini') {
+      const gemma = /^gemma/.test(model);
+      const contents = history.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.text }] }));
+      const parts = [];
+      if (image) parts.push({ inline_data: { mime_type: image.mime, data: image.b64 } });
+      parts.push({ text: gemma && !history.length ? sys + '\n\n' + prompt : prompt });
+      contents.push({ role: 'user', parts });
+      const gc = { temperature: 0.6, maxOutputTokens: 4096 };
+      if (think && /^gemini-([3-9]|\d\d)/.test(model) && !/lite/.test(model)) gc.thinkingConfig = { thinkingLevel: 'low' };
+      if (think && /flash-latest$/.test(model)) gc.thinkingConfig = { thinkingLevel: 'low' };
+      const b = { contents, generationConfig: gc };
+      if (!gemma) b.systemInstruction = { parts: [{ text: sys }] };
+      url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(this.key())}`;
+      headers = { 'Content-Type': 'application/json' };
+      body = JSON.stringify(b);
+    } else {
+      const messages = history.map(m => ({ role: m.role, content: m.text }));
+      const content = [];
+      if (image) content.push({ type: 'image', source: { type: 'base64', media_type: image.mime, data: image.b64 } });
+      content.push({ type: 'text', text: prompt });
+      messages.push({ role: 'user', content });
+      url = 'https://api.anthropic.com/v1/messages';
+      headers = this.claudeHeaders();
+      body = JSON.stringify({ model, max_tokens: 4096, system: sys, messages, stream: true });
+    }
+    const onData = line => {
+      if (line === '[DONE]') return;
+      let j; try { j = JSON.parse(line); } catch (_) { return; }
+      let add = '';
+      if (p === 'gemini') {
+        if (j.error) { streamErr = apiError(j, j.error.code || 500); return; }
+        const c = j.candidates && j.candidates[0];
+        const ps = (c && c.content && c.content.parts) || [];
+        add = ps.filter(x => !x.thought).map(x => x.text || '').join('');
+        if (c && c.finishReason === 'SAFETY') safety = true;
+        if (!c && j.promptFeedback && j.promptFeedback.blockReason) safety = true;
+      } else {
+        if (j.type === 'error') { streamErr = apiError(j, 500); return; }
+        if (j.type === 'content_block_delta' && j.delta && j.delta.text) add = j.delta.text;
+      }
+      if (add) { text += add; firstRes(); onText && onText(text); }
+    };
+    const h = netStream(url, { method: 'POST', headers, body }, onData, 30000);
+    const done = h.promise.then(r => {
+      if (r.status >= 400) { let j = {}; try { j = JSON.parse(r.text); } catch (_) { } throw apiError(Array.isArray(j) ? j[0] : j, r.status); }
+      if (streamErr) throw streamErr;
+      if (!text && safety) throw new Error('Yapay zekâ bu isteği güvenlik nedeniyle yanıtlamadı.');
+      if (!text) { const e = new Error('Boş yanıt geldi.'); e.status = 503; throw e; }
+      return text.trim();
+    }, e => {
+      if (e.cancelled) throw e;
+      if (e.timeout) { const n = new Error('Model çok yavaş yanıt verdi.'); n.status = 504; n.timeout = true; n.raw = model; throw n; }
+      const n = new Error('Bağlantı kurulamadı. İnternetini kontrol et.'); n.raw = e && e.message; throw n;
+    });
+    done.catch(() => { });
+    return { first, done, cancel: h.cancel, text: () => text, model };
+  },
+
+  /* Ana istek: en iyi model + 7 sn içinde yanıt yoksa hızlı yedek paralel. İlk akışa başlayan kazanır. */
+  async ask({ history = [], prompt, image, system, onText }) {
     if (!this.hasKey()) throw new Error('Önce yapay zekâ anahtarını gir (Ayarlar).');
     if (!navigator.onLine) throw new Error('İnternet bağlantısı yok.');
     const sys = system || this.SYSTEM;
     const p = this.provider(), saved = Settings.v.ai.model[p] || '';
-    if (saved && !saved.startsWith('auto:')) return this._call(saved, history, prompt, image, sys);
+    const manual = saved && !saved.startsWith('auto:');
     let order;
-    if (p === 'gemini') {
-      order = await this.geminiCandidates();
-      if (saved) order = [saved.slice(5), ...order.filter(m => m !== saved.slice(5))];
-    } else order = [await this.model(), 'claude-sonnet-5-5', 'claude-haiku-5-5'];
-    order = [...new Set(order)].slice(0, 8);
-    let last;
-    for (const m of order) {
-      this.progress(m + ' deneniyor…');
-      try {
-        const out = await this._call(m, history, prompt, image, sys);
-        if (Settings.v.ai.model[p] !== 'auto:' + m) { Settings.v.ai.model[p] = 'auto:' + m; Settings.save(); }
-        return out;
-      } catch (e) {
-        last = e;
-        console.warn('AI model hatası', m, e.status, e.raw || e.message);
-        if (!this.retryable(e)) throw e;
-        this.progress(m + ': ' + e.message + ' Sıradaki deneniyor…');
-      }
+    if (manual) order = [saved];
+    else {
+      order = await this.candidates();
+      if (saved) { const s = saved.slice(5); order = [s, ...order.filter(m => m !== s)]; }
     }
-    if (last && last.status === 504) { const e = new Error('Yapay zekâ çok yavaş yanıt veriyor. İnternetini kontrol edip tekrar dene.'); e.raw = last.raw; throw e; }
-    if (last && last.status === 429) { const e = new Error('Ücretsiz kullanım sınırı şu an dolu. 1-2 dakika bekleyip tekrar dene.'); e.raw = last.raw; throw e; }
-    throw last || new Error('Yapay zekâ yanıt vermedi.');
-  },
-  async _call(model, history, prompt, image, sys) {
-    const p = this.provider();
-    let r, j;
-    try {
-      if (p === 'gemini') {
-        const gemma = /^gemma/.test(model);
-        const contents = history.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.text }] }));
-        const parts = [];
-        if (image) parts.push({ inline_data: { mime_type: image.mime, data: image.b64 } });
-        parts.push({ text: gemma && !history.length ? sys + '\n\n' + prompt : prompt });
-        contents.push({ role: 'user', parts });
-        const body = { contents, generationConfig: { temperature: 0.6, maxOutputTokens: 4096 } };
-        if (!gemma) body.systemInstruction = { parts: [{ text: sys }] };
-        r = await netFetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(this.key())}`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
-        }, 50000);
-      } else {
-        const messages = history.map(m => ({ role: m.role, content: m.text }));
-        const content = [];
-        if (image) content.push({ type: 'image', source: { type: 'base64', media_type: image.mime, data: image.b64 } });
-        content.push({ type: 'text', text: prompt });
-        messages.push({ role: 'user', content });
-        r = await netFetch('https://api.anthropic.com/v1/messages', {
-          method: 'POST', headers: this.claudeHeaders(),
-          body: JSON.stringify({ model, max_tokens: 4096, system: sys, messages }),
-        }, 60000);
-      }
-      j = await r.json().catch(() => ({}));
-    } catch (e) {
-      if (e && e.timeout) { const n = new Error('Model çok yavaş yanıt verdi.'); n.status = 504; n.raw = model; throw n; }
-      const n = new Error('Bağlantı kurulamadı. İnternetini kontrol et.'); n.raw = e && e.message; throw n;
-    }
-    if (!r.ok) throw apiError(j, r.status);
-    let text = '';
-    if (p === 'gemini') {
-      const c = j.candidates && j.candidates[0];
-      text = c && c.content && c.content.parts ? c.content.parts.filter(x => !x.thought).map(x => x.text || '').join('') : '';
-      if (!text && c && c.finishReason === 'SAFETY') throw new Error('Yapay zekâ bu isteği güvenlik nedeniyle yanıtlamadı.');
-      if (!text && j.promptFeedback && j.promptFeedback.blockReason) throw new Error('İstek engellendi: ' + j.promptFeedback.blockReason);
-    } else text = (j.content || []).filter(x => x.type === 'text').map(x => x.text).join('');
-    if (!text) { const e = new Error('Boş yanıt geldi, tekrar dene.'); e.status = 503; throw e; }
-    return text.trim();
+    order = order.slice(0, 8);
+    const t0 = performance.now();
+    this.progress('Düşünüyor…');
+    return new Promise((resolve, reject) => {
+      let idx = 0, winner = null, finished = false, lastErr = null, hedgeT = null;
+      const runs = new Set();
+      const finish = (err, val, run) => {
+        if (finished) return;
+        finished = true; clearTimeout(hedgeT);
+        for (const r of runs) if (r !== run) r.cancel();
+        if (err) { reject(err); return; }
+        const m = run.model;
+        if (!manual && saved !== 'auto:' + m) { Settings.v.ai.model[p] = 'auto:' + m; Settings.save(); }
+        this.lastModel = m; this.lastMs = Math.round(performance.now() - t0);
+        resolve(val);
+      };
+      const launch = (noThink) => {
+        if (finished || idx >= order.length) return false;
+        const m = order[idx++];
+        const run = this.stream(m, history, prompt, image, sys, t => { if (winner === run) onText && onText(t); }, !noThink);
+        runs.add(run);
+        run.first.then(() => {
+          if (winner || finished) return;
+          winner = run; clearTimeout(hedgeT);
+          for (const r of runs) if (r !== run) r.cancel();
+          this.progress('Yazıyor…');
+          onText && onText(run.text());
+        });
+        run.done.then(v => { if (!winner) winner = run; if (winner === run) finish(null, v, run); }, e => {
+          runs.delete(run);
+          if (finished || e.cancelled) return;
+          if (winner === run) { finish(e); return; }
+          console.warn('AI', m, e.status, e.raw || e.message);
+          if (e.status === 400 && /thinking/i.test(e.raw || '') && !noThink) { idx--; launch(true); return; }
+          lastErr = e;
+          if (!this.retryable(e)) { if (e.keyError || !runs.size) finish(e); return; }
+          if (!runs.size) {
+            this.progress(e.status === 429 ? 'Bu modelin kotası dolu, başka modele geçiliyor…' : 'Başka modele geçiliyor…');
+            if (!launch()) finish(finalError(lastErr));
+          }
+        });
+        return true;
+      };
+      launch();
+      hedgeT = setTimeout(() => { if (!winner && !finished && launch()) this.progress('Hızlı model de devrede…'); }, 7000);
+    });
   },
 
-  async drawSvg(subject) {
+  async drawSvg(subject, image) {
     const sys = 'Sen bir SVG çizim yapay zekâsısın. Sadece tek bir geçerli <svg> kodu döndür; açıklama, markdown ya da ``` kullanma. ' +
       'viewBox="0 0 512 512" kullan, width ve height 512 olsun. Arka plan dikdörtgeni koyma (şeffaf kalsın). Renkli, sevimli, temiz çizgili, ' +
       'not defterine yapıştırılabilecek bir çizim yap. script, foreignObject, dış bağlantı ve <image> kullanma.';
-    const out = await this.ask({ prompt: 'Şunu çiz: ' + subject, system: sys });
-    const m = out.match(/<svg[\s\S]*<\/svg>/i);
-    if (!m) throw new Error('Çizim üretilemedi, farklı anlatarak tekrar dene.');
-    return sanitizeSvg(m[0]);
+    const out = await this.ask({ prompt: 'Şunu çiz: ' + subject, system: sys, image });
+    return extractSvg(out);
+  },
+  async mindMap(image) {
+    const sys = 'Sen bir zihin haritası çizen yapay zekâsın. Verilen not sayfasındaki ana konuyu ortaya, alt başlıkları dallara koyan ' +
+      'temiz bir zihin haritasını tek bir geçerli <svg> olarak döndür. viewBox="0 0 900 640", width 900 height 640. ' +
+      'Türkçe kısa etiketler kullan (her biri en fazla 4 kelime). Renkli yuvarlak köşeli kutular ve eğri bağlantılar kullan, font-family="sans-serif". ' +
+      'Arka plan koyma. Sadece SVG kodunu yaz; açıklama ya da ``` ekleme. script, foreignObject, <image> kullanma.';
+    const out = await this.ask({ prompt: 'Bu sayfanın zihin haritasını çiz.', system: sys, image });
+    return extractSvg(out);
   },
 };
+function finalError(last) {
+  if (last && last.status === 429) { const e = new Error('Ücretsiz kullanım sınırı şu an dolu. 1-2 dakika bekleyip tekrar dene.'); e.raw = last.raw; return e; }
+  if (last && (last.status === 504 || last.timeout)) { const e = new Error('Yapay zekâ şu an çok yavaş. İnternetini kontrol edip tekrar dene.'); e.raw = last.raw; return e; }
+  return last || new Error('Yapay zekâ yanıt vermedi.');
+}
+function extractSvg(out) {
+  const m = out.match(/<svg[\s\S]*<\/svg>/i);
+  if (!m) throw new Error('Çizim üretilemedi, farklı anlatarak tekrar dene.');
+  return sanitizeSvg(m[0]);
+}
 function apiError(j, status) {
   const raw = (j && j.error && (j.error.message || j.error.status || j.error.type)) || '';
   let msg, keyError = false;
-  if (/api key not valid|API_KEY_INVALID|invalid x-api-key|authentication_error/i.test(raw) || status === 401) { msg = 'API anahtarı geçersiz. Anahtarı yeniden kopyalayıp yapıştır (başında/sonunda boşluk olmasın).'; keyError = true; }
+  if (/api key not valid|API_KEY_INVALID|invalid x-api-key|authentication_error/i.test(raw) || status === 401) { msg = 'API anahtarı geçersiz. Anahtarı yeniden kopyalayıp yapıştır.'; keyError = true; }
   else if (/location is not supported|User location/i.test(raw)) { msg = 'Google bu konumdan erişime izin vermedi. VPN açıksa kapatıp tekrar dene.'; keyError = true; }
   else if (/SERVICE_DISABLED|has not been used|is disabled/i.test(raw)) { msg = 'Bu anahtarın projesinde Gemini API kapalı. aistudio.google.com/apikey adresinden yeni anahtar oluştur.'; keyError = true; }
   else if (status === 403) { msg = 'Anahtarın yetkisi yok. aistudio.google.com/apikey adresinden yeni anahtar oluştur.'; keyError = true; }
   else if (status === 429) msg = 'Bu modelin ücretsiz kotası dolu.';
   else if (status === 404) msg = 'Model bulunamadı.';
-  else if (status >= 500) msg = 'Yapay zekâ servisi şu an yanıt vermiyor, biraz sonra tekrar dene.';
+  else if (status >= 500) msg = 'Yapay zekâ servisi şu an yanıt vermiyor.';
   else msg = 'Yapay zekâ hatası (' + status + ').';
   const e = new Error(msg);
   e.status = status; e.raw = raw; e.keyError = keyError;
   return e;
 }
 function errText(e) {
-  const d = e && e.raw && e.raw !== e.message ? ' — Ayrıntı: ' + String(e.raw).slice(0, 200) : '';
+  const d = e && e.raw && e.raw !== e.message && !e.timeout ? ' — Ayrıntı: ' + String(e.raw).slice(0, 200) : '';
   return (e && e.message || String(e)) + d;
 }
 function sanitizeSvg(svg) {
@@ -199,14 +273,14 @@ function sanitizeSvg(svg) {
   if (!root.getAttribute('xmlns')) root.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
   const vb = (root.getAttribute('viewBox') || '0 0 512 512').split(/[\s,]+/).map(Number);
   const vw = vb[2] || 512, vh = vb[3] || 512;
-  root.setAttribute('width', 1024); root.setAttribute('height', Math.round(1024 * vh / vw));
+  root.setAttribute('width', 1200); root.setAttribute('height', Math.round(1200 * vh / vw));
   return new XMLSerializer().serializeToString(root);
 }
 async function svgToPng(svg) {
   const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   const img = await loadImg(url);
   const c = document.createElement('canvas');
-  c.width = img.naturalWidth || 1024; c.height = img.naturalHeight || 1024;
+  c.width = img.naturalWidth || 1200; c.height = img.naturalHeight || 1200;
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
   return c.toDataURL('image/png');
 }
@@ -220,10 +294,24 @@ function mdLite(s) {
 const plainText = s => s.replace(/```/g, '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/`([^`]+)`/g, '$1').replace(/^#{1,6}\s*/gm, '').replace(/^\s*[-*]\s+/gm, '• ');
 
 /* ---------- panel ---------- */
+const SUGGESTIONS = [
+  ['ocr', '✍️', 'Yazıya çevir', 'El yazını metne dönüştür'],
+  ['sum', '📝', 'Özetle', 'Notlarını maddele'],
+  ['solve', '🧮', 'Soruyu çöz', 'Adım adım çözüm'],
+  ['check', '🔍', 'Kontrol et', 'Hataları bul'],
+  ['mind', '🗺️', 'Zihin haritası', 'Sayfayı haritaya dök'],
+  ['quiz', '📚', 'Soru hazırla', '5 soruluk mini test'],
+  ['fix', '✅', 'Yazımı düzelt', 'İmla ve dil bilgisi'],
+  ['draw', '🎨', 'Çizdir', 'İstediğini çizsin'],
+  ['explain', '💡', 'Açıkla', 'Konuyu basitçe anlat'],
+  ['en', '🌍', 'İngilizceye çevir', 'Sayfayı çevir'],
+  ['ideas', '🧠', 'Fikir ver', 'Yaratıcı öneriler'],
+];
 const AIPanel = {
   history: [],
   busy: false,
   drawMode: false,
+  attach: true,
   init() {
     $('#aiClose').onclick = () => App.closeAI();
     $('#aiNew').onclick = () => { this.history = []; this.renderWelcome(); };
@@ -231,123 +319,159 @@ const AIPanel = {
     const ta = $('#aiText');
     ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = Math.min(140, ta.scrollHeight) + 'px'; });
     ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !('ontouchstart' in window)) { e.preventDefault(); this.send(); } });
-    $$('#aiChips button').forEach(b => b.onclick = () => this.quick(b.dataset.q, b));
+    const chips = $('#aiChips');
+    chips.innerHTML = '';
+    for (const [q, em, t] of SUGGESTIONS) chips.append(h('button', { 'data-q': q, onclick: e => this.quick(q, e.currentTarget) }, em + ' ' + t));
+    $('#aiAttachBtn').onclick = () => { this.attach = !this.attach; this.updateAttach(); };
     if (canDictate()) {
       $('#aiMic').classList.remove('hidden');
       $('#aiMic').onclick = async () => { const t = await dictate(); if (t) { ta.value = (ta.value ? ta.value + ' ' : '') + t; ta.dispatchEvent(new Event('input')); ta.focus(); } };
     }
     this.renderWelcome();
   },
+  updateAttach() {
+    const b = $('#aiAttachBtn');
+    b.classList.toggle('on', this.attach);
+    b.querySelector('b').textContent = this.useSel ? 'Seçim' : 'Sayfa';
+    b.title = this.attach ? (this.useSel ? 'Seçili bölüm gönderilecek' : 'Sayfa gönderilecek') : 'Sayfa gönderilmeyecek';
+  },
   open(useSel) {
-    const s = !!(useSel && Ed.sel);
-    $('#aiAttachLbl').textContent = s ? 'Seçimi gönder' : 'Sayfayı gönder';
-    $('#aiAttach').checked = true;
-    this.useSel = s;
+    this.useSel = !!(useSel && Ed.sel);
+    this.attach = true;
+    this.updateAttach();
     this.refreshSetup();
   },
   refreshSetup() {
     const has = AI.hasKey();
     $('#aiSetup').classList.toggle('hidden', has);
     $('#aiBody').classList.toggle('hidden', !has);
+    $('#aiSub').textContent = has ? (AI.provider() === 'gemini' ? 'Google Gemini ile' : 'Claude ile') : 'Kurulum gerekli';
     if (!has) this.renderSetup();
   },
   renderSetup() {
     const box = $('#aiSetup'); box.innerHTML = '';
     const inp = h('input', { type: 'password', placeholder: 'API anahtarını yapıştır', autocomplete: 'off' });
     const st = h('div', { class: 'status hidden' });
-    const save = h('button', { class: 'btn primary', style: { width: '100%', justifyContent: 'center', marginTop: '6px' } }, 'Kaydet ve başla');
+    const save = h('button', { class: 'btn primary block' }, 'Kaydet ve başla');
     save.onclick = async () => {
-      const k = inp.value.trim(); if (!k) return;
-      Settings.v.ai.provider = 'gemini'; Settings.v.ai.keys.gemini = k.replace(/\s+/g, ''); Settings.v.ai.model.gemini = ''; Settings.save(); AI._cands = null;
-      st.className = 'status'; st.textContent = 'Kontrol ediliyor…';
+      const k = inp.value.replace(/\s+/g, ''); if (!k) return;
+      Settings.v.ai.provider = 'gemini'; Settings.v.ai.keys.gemini = k; Settings.v.ai.model.gemini = ''; Settings.save(); AI._cands = null;
+      st.className = 'status'; st.textContent = 'Kontrol ediliyor…'; save.disabled = true;
       AI.onProgress = t => { st.className = 'status'; st.textContent = t; };
       try {
         await AI.ask({ prompt: 'Sadece "tamam" yaz.' });
-        st.className = 'status ok'; st.textContent = 'Hazır ✓ (' + (await AI.model()) + ')';
-        setTimeout(() => this.refreshSetup(), 700);
+        st.className = 'status ok'; st.textContent = 'Hazır ✓ (' + AI.lastModel + ', ' + (AI.lastMs / 1000).toFixed(1) + ' sn)';
+        setTimeout(() => this.refreshSetup(), 800);
       } catch (e) {
         st.className = 'status err'; st.textContent = errText(e);
         if (e.keyError) { Settings.v.ai.keys.gemini = ''; Settings.save(); }
-      } finally { AI.onProgress = null; }
+      } finally { AI.onProgress = null; save.disabled = false; }
     };
     box.append(
-      h('h3', null, 'Yapay zekâyı aç (ücretsiz)'),
-      h('p', { class: 'note' }, 'Uygulamadaki yapay zekâ Google Gemini ile çalışır. Bir kereliğine ücretsiz anahtar alman yeterli:'),
-      h('ol', null,
+      h('div', { class: 'setup-hero' }, h('div', { class: 'setup-ico', html: icon('sparkles') }), h('h3', null, 'Yapay zekâyı aç'), h('p', { class: 'note' }, 'Ücretsiz Google Gemini anahtarıyla çalışır. Bir kere kurman yeterli.')),
+      h('ol', { class: 'steps' },
         h('li', null, h('a', { href: '#', onclick: e => { e.preventDefault(); openUrl('https://aistudio.google.com/apikey'); } }, 'aistudio.google.com/apikey'), ' adresini aç, Google hesabınla gir.'),
-        h('li', null, h('b', null, '“Create API key”'), ' (API anahtarı oluştur) düğmesine bas.'),
-        h('li', null, 'Çıkan anahtarı kopyala, aşağıya yapıştır.')),
+        h('li', null, h('b', null, '“Create API key”'), ' düğmesine bas.'),
+        h('li', null, 'Anahtarı kopyala, aşağıya yapıştır.')),
       h('label', { class: 'field' }, h('span', null, 'Gemini API anahtarı'), inp), save, st,
-      h('p', { class: 'note', style: { marginTop: '14px' } }, 'Claude anahtarın varsa Ayarlar → Yapay zekâ kısmından onu da seçebilirsin. Anahtar sadece bu cihazda saklanır.'));
+      h('p', { class: 'note', style: { marginTop: '14px' } }, 'Anahtar sadece bu cihazda saklanır. Claude anahtarın varsa Ayarlar → Yapay zekâ kısmından seçebilirsin.'));
   },
   renderWelcome() {
     const box = $('#aiMsgs'); box.innerHTML = '';
-    box.append(h('div', { class: 'ai-welcome', html: '<b>Merhaba! 👋</b> Sayfana bakıp yardım edebilirim: el yazını yazıya çevir, özetle, soruyu çöz ya da istediğin şeyi çizdir. Aşağıdaki kısayollara dokun veya bir şey sor.' }));
+    const grid = h('div', { class: 'sugg' });
+    for (const [q, em, t, d] of SUGGESTIONS) grid.append(h('button', { class: 'sugg-card', onclick: e => this.quick(q, e.currentTarget) }, h('span', { class: 'sugg-em' }, em), h('b', null, t), h('small', null, d)));
+    box.append(h('div', { class: 'ai-hello' }, h('h3', null, 'Merhaba 👋'), h('p', null, 'Sayfana bakıp yardım edebilirim. Bir kısayol seç ya da aşağıya yaz.')), grid);
+    $('#aiChips').classList.add('hidden');
   },
-  addMsg(role, html, extra) {
+  addMsg(role, html) {
     const box = $('#aiMsgs');
-    const m = h('div', { class: 'msg ' + role, html });
-    if (extra) m.append(extra);
+    $('#aiChips').classList.remove('hidden');
+    const w = box.querySelector('.sugg'); if (w) { w.remove(); const hh = box.querySelector('.ai-hello'); hh && hh.remove(); }
+    const m = h('div', { class: 'msg ' + role });
+    if (role === 'ai') m.append(h('div', { class: 'msg-ava', html: icon('sparkles') }));
+    const body = h('div', { class: 'msg-body', html });
+    m.append(body);
     box.append(m); box.scrollTop = box.scrollHeight;
+    m.body = body;
     return m;
   },
-  async quick(q, btn) {
+  async quick(q) {
     if (q === 'draw') {
       this.drawMode = !this.drawMode;
-      btn.classList.toggle('on', this.drawMode);
+      $$('#aiChips button[data-q=draw]').forEach(b => b.classList.toggle('on', this.drawMode));
       $('#aiText').placeholder = this.drawMode ? 'Ne çizeyim? (ör. uzayda kedi)' : 'Bir şey sor…';
       $('#aiText').focus();
+      if (this.drawMode) toast('Ne çizmemi istediğini yaz 🎨');
       return;
     }
-    const label = btn.textContent;
-    await this.send(AI.QUICK[q], label);
+    if (q === 'mind') return this.mind();
+    const s = SUGGESTIONS.find(x => x[0] === q);
+    await this.send(AI.QUICK[q], s ? s[1] + ' ' + s[2] : q, true);
   },
-  async send(forcedPrompt, label) {
+  async pageImage(required) {
+    let image = null;
+    if (this.attach || required) { try { image = await Ed.snapshot(this.useSel); } catch (e) { image = null; } }
+    return image;
+  },
+  async send(forcedPrompt, label, needsPage) {
     if (this.busy) return;
     const ta = $('#aiText');
     const prompt = forcedPrompt || ta.value.trim();
     if (!prompt) return;
     if (!forcedPrompt) { ta.value = ''; ta.style.height = 'auto'; }
     if (this.drawMode && !forcedPrompt) return this.draw(prompt);
+    const image = await this.pageImage(needsPage);
+    if (!image && needsPage) { this.addMsg('err', 'Sayfa boş görünüyor. Önce bir şeyler yaz ya da çiz, sonra tekrar dene 🙂'); return; }
     this.busy = true; $('#aiSend').disabled = true;
-    let image = null;
-    try { if ($('#aiAttach').checked) image = await Ed.snapshot(this.useSel); } catch (e) { image = null; }
-    const um = this.addMsg('user', (image ? `<img src="${image.dataUrl}" alt="">` : '') + esc(label || prompt));
-    if (!image && $('#aiAttach').checked && !forcedPrompt) { /* boş sayfa */ }
-    if (!image && forcedPrompt && !this.noPageOk) {
-      this.addMsg('err', 'Sayfa boş görünüyor. Önce bir şeyler yaz ya da çiz, sonra tekrar dene 🙂');
-      this.busy = false; $('#aiSend').disabled = false; return;
-    }
-    const typing = this.addMsg('ai', '<div class="typing"><i></i><i></i><i></i></div><div class="note" style="font-size:12px"></div>');
-    AI.onProgress = t => { const n = typing.querySelector('.note'); if (n) n.textContent = t; };
+    this.addMsg('user', (image ? `<img src="${image.dataUrl}" alt="">` : '') + esc(label || prompt));
+    const m = this.addMsg('ai', '<div class="typing"><i></i><i></i><i></i></div><div class="prog">Düşünüyor…</div>');
+    AI.onProgress = t => { const n = m.body.querySelector('.prog'); if (n) n.textContent = t; };
+    let raf = 0, latest = '';
+    const onText = t => {
+      latest = t;
+      if (raf) return;
+      raf = requestAnimationFrame(() => { raf = 0; m.body.innerHTML = mdLite(latest) + '<span class="caret"></span>'; const box = $('#aiMsgs'); if (box.scrollHeight - box.scrollTop - box.clientHeight < 160) box.scrollTop = box.scrollHeight; });
+    };
     try {
-      const text = await AI.ask({ history: this.history.slice(-10), prompt, image });
-      typing.remove();
+      const text = await AI.ask({ history: this.history.slice(-10), prompt, image, onText });
+      cancelAnimationFrame(raf);
       this.history.push({ role: 'user', text: prompt + (image ? ' [sayfa görüntüsü eklendi]' : '') }, { role: 'assistant', text });
-      const actions = h('div', { class: 'msg-actions' },
-        h('button', { onclick: () => { Ed.insertText(plainText(text)); toast('Sayfaya eklendi'); if (window.innerWidth < 1100) App.closeAI(); } }, '➕ Sayfaya ekle'),
-        h('button', { onclick: () => copyText(plainText(text)) }, '📋 Kopyala'));
-      this.addMsg('ai', mdLite(text), actions);
+      m.body.innerHTML = mdLite(text);
+      m.body.append(this.actions(text));
     } catch (e) {
-      typing.remove();
+      cancelAnimationFrame(raf);
+      m.remove();
       this.addMsg('err', esc(errText(e)));
     } finally { this.busy = false; $('#aiSend').disabled = false; AI.onProgress = null; }
-    um && um.scrollIntoView({ block: 'nearest' });
+    const box = $('#aiMsgs'); box.scrollTop = box.scrollHeight;
   },
-  async draw(subject) {
+  actions(text) {
+    const pt = plainText(text);
+    return h('div', { class: 'msg-actions' },
+      h('button', { title: 'Sayfaya ekle', onclick: () => { Ed.insertText(pt); toast('Sayfaya eklendi'); if (window.innerWidth < 1100) App.closeAI(); } }, h('span', { html: icon('plus') }), 'Sayfaya ekle'),
+      h('button', { title: 'Kopyala', onclick: () => copyText(pt) }, h('span', { html: icon('copy') }), 'Kopyala'),
+      h('button', { title: 'Sesli oku', onclick: () => speak(pt) }, h('span', { html: icon('speaker') }), 'Oku'));
+  },
+  async imageJob(label, job) {
+    if (this.busy) return;
     this.busy = true; $('#aiSend').disabled = true;
-    this.addMsg('user', '🎨 ' + esc(subject));
-    const typing = this.addMsg('ai', '<div class="typing"><i></i><i></i><i></i></div>');
+    this.addMsg('user', esc(label));
+    const m = this.addMsg('ai', '<div class="typing"><i></i><i></i><i></i></div><div class="prog">Çiziyor…</div>');
+    AI.onProgress = t => { const n = m.body.querySelector('.prog'); if (n) n.textContent = t === 'Yazıyor…' ? 'Çiziyor…' : t; };
     try {
-      const svg = await AI.drawSvg(subject);
-      const png = await svgToPng(svg);
-      typing.remove();
-      const actions = h('div', { class: 'msg-actions' },
-        h('button', { onclick: async () => { await Ed.insertImageSrc(png, 420); toast('Çizim sayfaya eklendi'); if (window.innerWidth < 1100) App.closeAI(); } }, '➕ Sayfaya ekle'),
-        h('button', { onclick: () => this.draw(subject) }, '🔄 Yeniden çiz'));
-      this.addMsg('ai', `<img src="${png}" alt="">`, actions);
-    } catch (e) { typing.remove(); this.addMsg('err', esc(errText(e))); }
-    finally { this.busy = false; $('#aiSend').disabled = false; }
+      const png = await job();
+      m.body.innerHTML = `<img src="${png}" alt="">`;
+      m.body.append(h('div', { class: 'msg-actions' },
+        h('button', { onclick: async () => { await Ed.insertImageSrc(png, 560); toast('Sayfaya eklendi'); if (window.innerWidth < 1100) App.closeAI(); } }, h('span', { html: icon('plus') }), 'Sayfaya ekle'),
+        h('button', { onclick: () => this.imageJob(label, job) }, h('span', { html: icon('refresh') }), 'Yeniden')));
+    } catch (e) { m.remove(); this.addMsg('err', esc(errText(e))); }
+    finally { this.busy = false; $('#aiSend').disabled = false; AI.onProgress = null; }
+  },
+  draw(subject) { return this.imageJob('🎨 ' + subject, async () => svgToPng(await AI.drawSvg(subject))); },
+  async mind() {
+    const image = await this.pageImage(true);
+    if (!image) { this.addMsg('err', 'Zihin haritası için sayfada bir şeyler olmalı 🙂'); return; }
+    return this.imageJob('🗺️ Zihin haritası', async () => svgToPng(await AI.mindMap(image)));
   },
 };
 async function copyText(t) {

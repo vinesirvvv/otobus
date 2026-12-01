@@ -1,6 +1,10 @@
 'use strict';
 /* ===== Kalem AI — uygulama ===== */
-const COVER_COLORS = ['#5b5bf6', '#e11d48', '#f97316', '#eab308', '#16a34a', '#0891b2', '#9333ea', '#334155'];
+const COVER_COLORS = ['#6c5ce7', '#2f80ed', '#0fa37f', '#f2711c', '#e2467a', '#e5484d', '#f5a524', '#0891b2', '#9333ea', '#334155'];
+const COVER_EMOJIS = ['', '📘', '📒', '📝', '✏️', '🎨', '🧮', '🔬', '📐', '🌍', '💡', '🎵', '⚽', '💼', '❤️', '⭐', '🚀', '📷'];
+const ACCENTS = { mor: ['#6c5ce7', '#a55eea'], mavi: ['#2f80ed', '#56ccf2'], yesil: ['#0fa37f', '#38d39f'], turuncu: ['#f2711c', '#f7b731'], pembe: ['#e2467a', '#ff8fb1'], kirmizi: ['#e5484d', '#ff8a65'], gece: ['#3b3b98', '#6a89cc'] };
+function hexA(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; }
+function hashPin(p) { let h = 5381; for (const c of 'kalem:' + p) h = ((h << 5) + h + c.charCodeAt(0)) >>> 0; return 'p' + h.toString(36); }
 
 const App = {
   metas: [],
@@ -9,19 +13,28 @@ const App = {
 
   async init() {
     Settings.load();
-    document.body.classList.toggle('dark', !!Settings.v.dark);
+    if (Settings.v.dark && Settings.v.theme === 'light' && !Settings.v.themeMigrated) Settings.v.theme = 'dark';
+    Settings.v.themeMigrated = true;
+    this.applyTheme();
+    try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => this.applyTheme()); } catch (_) { }
     hydrateIcons();
+    if (Settings.v.pin) this.showLock();
     try { await DB.open(); } catch (e) { alert('Depolama açılamadı: ' + e.message); return; }
     try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (_) { }
     Ed.init();
+    this.inited = true;
     Ed.onChange = () => this.markDirty();
     AIPanel.init();
     this.bind();
     await this.refreshLibrary();
     if (Sync.enabled()) { Sync.setState('ok'); Sync.run().catch(() => { }); }
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'hidden') this.flushSave();
-      else if (Sync.enabled() && Sync.cfg().auto) Sync.run().catch(() => { });
+      if (document.visibilityState === 'hidden') { this.flushSave(); this.hiddenAt = Date.now(); }
+      else {
+        if (Settings.v.pin && this.hiddenAt && Date.now() - this.hiddenAt > 60000) this.showLock();
+        if (Sync.enabled() && Sync.cfg().auto) Sync.run().catch(() => { });
+        this.updateGreet();
+      }
     });
     window.addEventListener('pagehide', () => this.flushSave());
     window.addEventListener('online', () => Sync.schedule());
@@ -31,7 +44,7 @@ const App = {
 
   bind() {
     $('#btnNewNb').onclick = () => this.newNotebookDlg();
-    $('#btnQuickNote').onclick = () => this.createNotebook({ title: 'Not • ' + new Date().toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' }), color: '#5b5bf6', bg: 'lined', paper: 'white' });
+    $('#btnQuickNote').onclick = () => this.createNotebook({ title: 'Not • ' + new Date().toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' }), color: '#f5a524', emoji: '📝', bg: 'lined', paper: 'white' });
     $('#btnSettings').onclick = () => this.settingsDlg();
     $('#btnSyncNow').onclick = () => {
       if (!Sync.enabled()) { this.settingsDlg('sync'); return; }
@@ -39,6 +52,14 @@ const App = {
       Sync.run().then(r => r && toast(`Senkron tamam ✓ (${r.up} gönderildi, ${r.down} alındı)`)).catch(e => toast(e.message, 4000));
     };
     $('#search').addEventListener('input', () => this.renderGrid());
+    $$('#libFilter button').forEach(b => b.onclick = () => { this.filter = b.dataset.f; $$('#libFilter button').forEach(x => x.classList.toggle('active', x === b)); this.renderGrid(); });
+    $('#btnSort').onclick = () => menuDlg('Sırala', [
+      { label: 'Son düzenlenen', icon: Settings.v.libSort === 'updated' ? 'check' : 'sort', onClick: () => this.setSort('updated') },
+      { label: 'Ada göre (A-Z)', icon: Settings.v.libSort === 'title' ? 'check' : 'sort', onClick: () => this.setSort('title') },
+      { label: 'Oluşturma tarihi', icon: Settings.v.libSort === 'created' ? 'check' : 'sort', onClick: () => this.setSort('created') },
+    ]);
+    $('#btnView').onclick = () => { Settings.v.libView = Settings.v.libView === 'list' ? 'grid' : 'list'; Settings.save(); this.renderGrid(); };
+    this.updateGreet();
     $('#btnBack').onclick = () => this.closeEditor();
     $('#edTitle').onclick = async () => {
       const t = await promptDlg('Defterin adı', Ed.nb.title);
@@ -67,33 +88,57 @@ const App = {
     this.metas = (await DB.allMeta()).filter(m => !m.deleted).sort((a, b) => b.updatedAt - a.updatedAt);
     this.renderGrid();
   },
+  filter: 'all',
+  setSort(k) { Settings.v.libSort = k; Settings.save(); this.renderGrid(); },
+  updateGreet() {
+    const hr = new Date().getHours();
+    const g = hr >= 5 && hr < 12 ? 'Günaydın ☀️' : hr < 17 ? 'İyi günler 👋' : hr < 22 ? 'İyi akşamlar 🌆' : 'İyi geceler 🌙';
+    $('#greet').textContent = g + ' • ' + new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' });
+  },
   renderGrid() {
     const q = $('#search').value.trim().toLocaleLowerCase('tr');
-    const list = this.metas.filter(m => !q || (m.title || '').toLocaleLowerCase('tr').includes(q) || (m.text || '').toLocaleLowerCase('tr').includes(q));
+    let list = this.metas.filter(m => !q || (m.title || '').toLocaleLowerCase('tr').includes(q) || (m.text || '').toLocaleLowerCase('tr').includes(q));
+    if (this.filter === 'fav') list = list.filter(m => m.fav);
+    const so = Settings.v.libSort;
+    list.sort(so === 'title' ? (a, b) => (a.title || '').localeCompare(b.title || '', 'tr') : so === 'created' ? (a, b) => (b.createdAt || 0) - (a.createdAt || 0) : (a, b) => (b.fav - a.fav) || (b.updatedAt - a.updatedAt));
     const grid = $('#nbGrid'); grid.innerHTML = '';
+    const isList = Settings.v.libView === 'list';
+    grid.classList.toggle('list', isList);
+    $('#btnView').innerHTML = icon(isList ? 'grid' : 'list');
     $('#emptyLib').classList.toggle('hidden', this.metas.length > 0);
-    $('#libCount').textContent = this.metas.length ? `${this.metas.length} defter` : '';
-    for (const m of list) {
+    $('#libCount').textContent = this.metas.length ? `${this.metas.length} defter` + (q || this.filter === 'fav' ? ` • ${list.length} gösteriliyor` : '') : '';
+    if (this.metas.length && !q && this.filter !== 'fav') {
+      grid.append(h('div', { class: 'nb-card nb-new', onclick: () => this.newNotebookDlg() },
+        h('div', { class: 'nb-cover' }, h('span', { html: icon('plus') }), 'Yeni defter'), h('div', { class: 'nb-meta' }, h('div', null, h('div', { class: 'nb-title' }, ' ')))));
+    }
+    if (!list.length && this.metas.length) grid.append(h('p', { class: 'note', style: { gridColumn: '1/-1' } }, this.filter === 'fav' ? 'Henüz favori defterin yok. Bir defterin yıldızına dokun ⭐' : 'Sonuç bulunamadı.'));
+    list.forEach((m, i) => {
       const more = h('button', { class: 'nb-more', html: icon('more'), title: 'Seçenekler' });
       more.onclick = e => { e.stopPropagation(); this.nbMenu(m); };
-      const card = h('div', { class: 'nb-card' },
-        h('div', { class: 'nb-cover', style: { '--c': m.color } },
-          m.thumb ? h('img', { src: m.thumb, alt: '' }) : h('div', { class: 'nb-ph', html: icon('book') })),
-        h('div', { class: 'nb-meta' }, h('div', null, h('div', { class: 'nb-title' }, m.title), h('div', { class: 'nb-date' }, `${fmtDate(m.updatedAt)} • ${m.pages || 1} sf`)), more));
-      card.style.setProperty('--c', m.color);
-      card.querySelector('.nb-cover').style.borderLeftColor = m.color;
+      const star = h('button', { class: 'nb-star' + (m.fav ? ' on' : ''), html: icon('star'), title: 'Favori' });
+      star.onclick = e => { e.stopPropagation(); this.updateNb(m.id, nb => { nb.fav = !nb.fav; }, true); };
+      const cover = h('div', { class: 'nb-cover' },
+        m.thumb ? h('img', { src: m.thumb, alt: '', loading: 'lazy' }) : h('div', { class: 'nb-ph' }, m.emoji ? h('span', { class: 'nb-big-emoji' }, m.emoji) : h('span', { html: icon('book') })),
+        m.emoji && m.thumb ? h('div', { class: 'nb-emoji' }, m.emoji) : null,
+        isList ? null : star);
+      cover.style.setProperty('--c', m.color || '#6c5ce7');
+      cover.style.setProperty('--cbg', hexA(m.color || '#6c5ce7', 0.12));
+      const card = h('div', { class: 'nb-card', style: { animationDelay: Math.min(i, 12) * 25 + 'ms' } },
+        cover,
+        h('div', { class: 'nb-meta' }, h('div', null, h('div', { class: 'nb-title' }, (isList && m.emoji ? m.emoji + ' ' : '') + m.title), h('div', { class: 'nb-date' }, `${fmtDate(m.updatedAt)} • ${m.pages || 1} sayfa`)), isList ? star : null, more));
       card.onclick = () => this.openNotebook(m.id);
       let lp; card.addEventListener('pointerdown', () => { lp = setTimeout(() => { lp = null; this.nbMenu(m); }, 600); });
       ['pointerup', 'pointerleave', 'pointercancel', 'pointermove'].forEach(ev => card.addEventListener(ev, e => { if (ev === 'pointermove' && e.pointerType === 'mouse') return; if (lp) { clearTimeout(lp); lp = null; } }));
       card.addEventListener('contextmenu', e => e.preventDefault());
       grid.append(card);
-    }
+    });
   },
   nbMenu(m) {
     menuDlg(m.title, [
       { label: 'Aç', icon: 'book', onClick: () => this.openNotebook(m.id) },
       { label: 'Adını değiştir', icon: 'rename', onClick: async () => { const t = await promptDlg('Defterin adı', m.title); if (t) this.updateNb(m.id, nb => { nb.title = t; }); } },
-      { label: 'Kapak rengi', icon: 'palette', onClick: () => this.colorDlg(m.color, c => this.updateNb(m.id, nb => { nb.color = c; })) },
+      { label: m.fav ? 'Favorilerden çıkar' : 'Favorilere ekle', icon: 'star', onClick: () => this.updateNb(m.id, nb => { nb.fav = !nb.fav; }, true) },
+      { label: 'Kapak (renk ve simge)', icon: 'palette', onClick: () => this.coverDlg(m) },
       { label: 'Çoğalt', icon: 'copy', onClick: async () => { const nb = await DB.getNb(m.id); if (!nb) return; const n = JSON.parse(JSON.stringify(nb)); n.id = uid(); n.title += ' (kopya)'; n.createdAt = n.updatedAt = Date.now(); n.pages.forEach(p => p.id = uid()); await DB.putNb(n); this.refreshLibrary(); Sync.schedule(); toast('Çoğaltıldı'); } },
       { label: 'PDF olarak kaydet', icon: 'download', onClick: async () => { const nb = await DB.getNb(m.id); if (nb) this.exportPdf(nb); } },
       { label: 'Sil', icon: 'trash', danger: true, onClick: async () => {
@@ -102,20 +147,31 @@ const App = {
       } },
     ]);
   },
-  async updateNb(id, fn) { const nb = await DB.getNb(id); if (!nb) return; fn(nb); nb.updatedAt = Date.now(); await DB.putNb(nb); this.refreshLibrary(); Sync.schedule(); },
+  async updateNb(id, fn, keepTime) { const nb = await DB.getNb(id); if (!nb) return; fn(nb); nb.updatedAt = keepTime ? nb.updatedAt + 1 : Date.now(); await DB.putNb(nb); this.refreshLibrary(); Sync.schedule(); },
+  coverPicker(st) {
+    const cols = h('div', { class: 'colors' }), ems = h('div', { class: 'emojis' });
+    const draw = () => {
+      cols.innerHTML = ''; ems.innerHTML = '';
+      COVER_COLORS.forEach(c => cols.append(h('button', { class: 'sw' + (c === st.color ? ' active' : ''), style: { background: c }, onclick: () => { st.color = c; draw(); } })));
+      COVER_EMOJIS.forEach(e => ems.append(h('button', { class: e === st.emoji ? 'active' : '', onclick: () => { st.emoji = e; draw(); } }, e || '—')));
+    };
+    draw();
+    return [h('div', { class: 'field' }, h('span', null, 'Kapak rengi'), cols), h('div', { class: 'field' }, h('span', null, 'Simge'), ems)];
+  },
+  coverDlg(m) {
+    const st = { color: m.color, emoji: m.emoji || '' };
+    openModal({ title: 'Kapak', body: h('div', null, ...this.coverPicker(st)), actions: [{ label: 'Vazgeç' }, { label: 'Kaydet', primary: true, onClick: () => this.updateNb(m.id, nb => { nb.color = st.color; nb.emoji = st.emoji; }, true) }] });
+  },
   colorDlg(cur, onPick) {
     const close = openModal({ title: 'Renk seç', body: h('div', { class: 'colors' }, COVER_COLORS.map(c => h('button', { class: 'sw' + (c === cur ? ' active' : ''), style: { background: c }, onclick: () => { close(); onPick(c); } }))) });
   },
   newNotebookDlg() {
-    const st = { color: COVER_COLORS[0], bg: 'lined', paper: 'white' };
+    const st = { color: COVER_COLORS[Math.floor(Math.random() * 6)], emoji: '', bg: 'lined', paper: 'white' };
     const name = h('input', { type: 'text', placeholder: 'ör. Matematik, Fikirler, Çizimlerim', value: '' });
-    const cols = h('div', { class: 'colors' });
-    const drawCols = () => { cols.innerHTML = ''; COVER_COLORS.forEach(c => cols.append(h('button', { class: 'sw' + (c === st.color ? ' active' : ''), style: { background: c }, onclick: () => { st.color = c; drawCols(); } }))); };
-    drawCols();
     const tpl = this.templatePicker(st);
     openModal({
-      title: 'Yeni defter',
-      body: h('div', null, h('label', { class: 'field' }, h('span', null, 'Adı'), name), h('div', { class: 'field' }, h('span', null, 'Kapak rengi'), cols), h('div', { class: 'field' }, h('span', null, 'Sayfa şablonu'), tpl)),
+      title: 'Yeni defter', wide: true,
+      body: h('div', null, h('label', { class: 'field' }, h('span', null, 'Adı'), name), ...this.coverPicker(st), h('div', { class: 'field' }, h('span', null, 'Sayfa şablonu'), tpl)),
       actions: [{ label: 'Vazgeç' }, { label: 'Oluştur', primary: true, onClick: () => this.createNotebook({ title: name.value.trim() || 'Adsız defter', ...st }) }],
     });
     setTimeout(() => name.focus(), 80);
@@ -137,9 +193,9 @@ const App = {
     draw();
     return wrap;
   },
-  async createNotebook({ title, color, bg, paper }) {
+  async createNotebook({ title, color, emoji, bg, paper }) {
     const now = Date.now();
-    const nb = { id: uid(), title, color, createdAt: now, updatedAt: now, lastPage: 0, pages: [{ id: uid(), bg, paper, items: [] }] };
+    const nb = { id: uid(), title, color, emoji: emoji || '', createdAt: now, updatedAt: now, lastPage: 0, pages: [{ id: uid(), bg, paper, items: [] }] };
     await DB.putNb(nb);
     await this.refreshLibrary();
     this.openEditorWith(nb);
@@ -203,6 +259,41 @@ const App = {
   onSyncState() {
     const el = $('#syncStatus');
     if (el) this.renderSyncStatus(el);
+  },
+
+  /* ---------- tema ---------- */
+  applyTheme() {
+    const S = Settings.v;
+    const dark = S.theme === 'dark' || (S.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+    document.body.classList.toggle('dark', dark);
+    const [a, b] = ACCENTS[S.accent] || ACCENTS.mor;
+    const r = document.documentElement.style;
+    r.setProperty('--accent', dark ? b : a); r.setProperty('--accent-2', dark ? a : b);
+    r.setProperty('--accent-soft', hexA(dark ? b : a, dark ? 0.2 : 0.13));
+    try { window.AndroidBridge && AndroidBridge.setDark && AndroidBridge.setDark(dark); } catch (_) { }
+    const mt = document.querySelector('meta[name=theme-color]'); if (mt) mt.content = dark ? '#0e0f13' : '#f5f5f8';
+    if (this.inited) Ed.refreshTheme();
+  },
+  /* ---------- PIN kilidi ---------- */
+  showLock(setup) {
+    const el = $('#lock'); el.classList.remove('hidden'); el.innerHTML = '';
+    let code = '', first = null;
+    const title = h('h2', null, setup ? 'Yeni PIN belirle' : 'Kalem AI kilitli');
+    const sub = h('p', { style: { margin: '-8px 0 0', opacity: .85 } }, setup ? '4 haneli bir şifre gir' : 'PIN kodunu gir');
+    const dots = h('div', { class: 'dots' }, [0, 1, 2, 3].map(() => h('i')));
+    const upd = () => $$('i', dots).forEach((d, i) => d.classList.toggle('f', i < code.length));
+    const done = () => {
+      if (setup) {
+        if (first == null) { first = code; code = ''; title.textContent = 'PIN’i tekrar gir'; upd(); return; }
+        if (first === code) { Settings.v.pin = hashPin(code); Settings.save(); el.classList.add('hidden'); toast('PIN kilidi açıldı 🔒'); setup(true); return; }
+        first = null; code = ''; title.textContent = 'Eşleşmedi, yeniden belirle'; el.classList.add('shake'); setTimeout(() => el.classList.remove('shake'), 400); upd(); return;
+      }
+      if (hashPin(code) === Settings.v.pin) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+      code = ''; el.classList.add('shake'); setTimeout(() => el.classList.remove('shake'), 400); upd();
+    };
+    const press = k => { if (k === '⌫') code = code.slice(0, -1); else if (k === '×') { if (setup) { el.classList.add('hidden'); setup(false); } return; } else if (code.length < 4) code += k; upd(); if (code.length === 4) setTimeout(done, 120); };
+    const pad = h('div', { class: 'pad' }, ['1', '2', '3', '4', '5', '6', '7', '8', '9', setup ? '×' : '', '0', '⌫'].map(k => k ? h('button', { onclick: () => press(k) }, k) : h('span')));
+    el.append(h('div', { class: 'setup-ico', style: { background: 'rgba(255,255,255,.2)' }, html: icon('lock') }), title, sub, dots, pad);
   },
 
   /* ---------- AI paneli ---------- */
@@ -338,10 +429,28 @@ const App = {
     const test = h('button', { class: 'btn small' }, 'Test et');
     test.onclick = async () => {
       S.ai.keys[prov.value] = key.value.replace(/\s+/g, ''); S.ai.model[prov.value] = model.value.trim(); Settings.save();
+      AI._cands = null;
       aiSt.className = 'status'; aiSt.textContent = 'Deneniyor…';
-      try { const t = await AI.ask({ prompt: 'Sadece "Hazırım!" yaz.' }); aiSt.className = 'status ok'; aiSt.textContent = '✓ ' + t.slice(0, 80) + ' (' + (await AI.model()) + ')'; fillAI(); }
-      catch (e) { aiSt.className = 'status err'; aiSt.textContent = e.message; }
+      AI.onProgress = t => { aiSt.className = 'status'; aiSt.textContent = t; };
+      test.disabled = true;
+      try { const t = await AI.ask({ prompt: 'Sadece "Hazırım!" yaz.' }); aiSt.className = 'status ok'; aiSt.textContent = '✓ ' + t.slice(0, 80) + ' — ' + AI.lastModel + ', ' + (AI.lastMs / 1000).toFixed(1) + ' sn'; fillAI(); }
+      catch (e) { aiSt.className = 'status err'; aiSt.textContent = errText(e); }
+      finally { AI.onProgress = null; test.disabled = false; }
     };
+    // görünüm
+    const themeSeg = h('div', { class: 'seg', style: { width: 'max-content' } });
+    const drawTheme = () => { themeSeg.innerHTML = ''; [['light', 'Açık', 'sun'], ['dark', 'Koyu', 'moon'], ['system', 'Sistem', 'settings']].forEach(([k, n, ic]) => themeSeg.append(h('button', { class: S.theme === k ? 'active' : '', onclick: () => { S.theme = k; Settings.save(); this.applyTheme(); drawTheme(); } }, h('span', { html: icon(ic) }), n))); };
+    drawTheme();
+    const accentRow = h('div', { class: 'accents' });
+    const drawAcc = () => { accentRow.innerHTML = ''; Object.entries(ACCENTS).forEach(([k, [a, b]]) => accentRow.append(h('button', { class: S.accent === k ? 'active' : '', title: k, style: { background: `linear-gradient(135deg,${a},${b})` }, onclick: () => { S.accent = k; Settings.save(); this.applyTheme(); drawAcc(); } }))); };
+    drawAcc();
+    const pinRow = h('div', { class: 'row' });
+    const drawPin = () => {
+      pinRow.innerHTML = '';
+      if (S.pin) pinRow.append(h('span', { class: 'status ok', style: { margin: 0 } }, '🔒 PIN kilidi açık'), h('button', { class: 'btn small', onclick: async () => { if (await confirmDlg('PIN kilidi kaldırılsın mı?', 'Kaldır', true)) { S.pin = ''; Settings.save(); drawPin(); } } }, 'Kaldır'));
+      else pinRow.append(h('button', { class: 'btn small primary', onclick: () => this.showLock(() => drawPin()) }, h('span', { html: icon('lock') }), 'PIN belirle'));
+    };
+    drawPin();
     // senkron
     const syncBox = h('div', { id: 'syncBox' });
     const drawSync = () => {
@@ -405,7 +514,11 @@ const App = {
         h('div', { class: 'row' }, test), aiSt),
       h('div', { class: 'set-sec', id: 'secSync' }, h('h4', { html: icon('cloud') + 'Senkronizasyon' }), syncBox),
       h('div', { class: 'set-sec' }, h('h4', { html: icon('moon') + 'Görünüm' }),
-        sw('Koyu tema', () => S.dark, v => { S.dark = v; document.body.classList.toggle('dark', v); Ed.refreshTheme(); })),
+        h('div', { class: 'field' }, h('span', null, 'Tema'), themeSeg),
+        h('div', { class: 'field' }, h('span', null, 'Vurgu rengi'), accentRow)),
+      h('div', { class: 'set-sec' }, h('h4', { html: icon('lock') + 'Güvenlik' }),
+        h('p', { class: 'note' }, 'PIN kilidi açılınca uygulama her açılışta (ve 1 dakikadan uzun arka planda kalınca) 4 haneli şifre sorar.'),
+        pinRow),
       h('div', { class: 'set-sec' }, h('h4', { html: icon('download') + 'Yedek' }),
         h('p', { class: 'note' }, 'Tüm defterlerini tek dosya olarak kaydet ya da yedekten geri yükle.'),
         h('div', { class: 'row' },

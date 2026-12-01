@@ -7,6 +7,7 @@ import android.graphics.BitmapFactory;
 import android.graphics.Matrix;
 import android.media.ExifInterface;
 import android.speech.RecognizerIntent;
+import android.speech.tts.TextToSpeech;
 import android.content.ActivityNotFoundException;
 import android.content.ContentValues;
 import android.content.Intent;
@@ -35,7 +36,9 @@ import androidx.webkit.WebViewAssetLoader;
 
 import org.json.JSONObject;
 
+import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
+import java.io.InputStreamReader;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
@@ -45,6 +48,8 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -60,12 +65,18 @@ public class MainActivity extends Activity {
     private final ExecutorService pool = Executors.newFixedThreadPool(4);
     private final ConcurrentHashMap<String, String> results = new ConcurrentHashMap<>();
     private File photoFile;
+    private final ConcurrentHashMap<String, StringBuilder> streams = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, HttpURLConnection> conns = new ConcurrentHashMap<>();
+    private final Set<String> cancelled = ConcurrentHashMap.newKeySet();
+    private TextToSpeech tts;
+    private boolean ttsReady = false;
 
     private WebView web;
     private ValueCallback<Uri[]> fileCallback;
     private WebViewAssetLoader assetLoader;
     private volatile boolean penButton = false;
     private boolean fullscreen = false;
+    private boolean darkUi = false;
 
     // Samsung S Pen yan tuşu basılıyken gelen özel olaylar
     private static final int SPEN_ACTION_DOWN = 211;
@@ -90,7 +101,7 @@ public class MainActivity extends Activity {
 
     private void createWebView() {
         web = new WebView(this);
-        web.setBackgroundColor(0xFFF3F4F8);
+        web.setBackgroundColor(0xFFF5F5F8);
         setContentView(web);
 
         WebSettings s = web.getSettings();
@@ -266,7 +277,7 @@ public class MainActivity extends Activity {
                     | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         } else {
-            d.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+            d.setSystemUiVisibility(darkUi ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         }
     }
@@ -398,6 +409,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         pool.shutdownNow();
+        if (tts != null) tts.shutdown();
         if (web != null) {
             web.destroy();
             web = null;
@@ -441,16 +453,18 @@ public class MainActivity extends Activity {
             }
         }
 
-        /** Ağ isteği (CORS ve WebView kısıtlarından bağımsız). Sonuç __httpDone ile bildirilir. */
+        /** Ağ isteği (CORS ve WebView kısıtlarından bağımsız). Sonuç __httpDone ile bildirilir.
+         *  stream=true ise "data:" satırları geldikçe __httpChunk ile bildirilir (SSE). */
         @JavascriptInterface
-        public void http(final String id, final String method, final String url, final String headersJson, final String body, final int timeoutMs) {
+        public void http(final String id, final String method, final String url, final String headersJson, final String body, final int timeoutMs, final boolean stream) {
             pool.execute(() -> {
                 int status = 0;
-                String text;
+                String text = "";
                 HttpURLConnection c = null;
                 try {
                     c = (HttpURLConnection) new URL(url).openConnection();
-                    c.setConnectTimeout(Math.min(20000, Math.max(5000, timeoutMs)));
+                    conns.put(id, c);
+                    c.setConnectTimeout(Math.min(15000, Math.max(5000, timeoutMs)));
                     c.setReadTimeout(Math.max(5000, timeoutMs));
                     c.setRequestMethod(method);
                     c.setUseCaches(false);
@@ -469,19 +483,102 @@ public class MainActivity extends Activity {
                         os.close();
                     }
                     status = c.getResponseCode();
-                    InputStream is = status >= 400 ? c.getErrorStream() : c.getInputStream();
-                    text = is == null ? "" : readAll(is);
+                    if (stream && status < 400) {
+                        StringBuilder sb = new StringBuilder();
+                        streams.put(id, sb);
+                        BufferedReader br = new BufferedReader(new InputStreamReader(c.getInputStream(), StandardCharsets.UTF_8));
+                        String line;
+                        while ((line = br.readLine()) != null) {
+                            if (cancelled.contains(id)) break;
+                            if (line.startsWith("data:")) {
+                                synchronized (sb) {
+                                    sb.append(line.substring(5).trim()).append('\n');
+                                }
+                                js("window.__httpChunk && window.__httpChunk(" + JSONObject.quote(id) + ")");
+                            }
+                        }
+                        br.close();
+                    } else {
+                        InputStream is = status >= 400 ? c.getErrorStream() : c.getInputStream();
+                        text = is == null ? "" : readAll(is);
+                    }
                 } catch (java.net.SocketTimeoutException e) {
                     status = -1;
                     text = "timeout";
                 } catch (Exception e) {
-                    status = 0;
+                    status = cancelled.contains(id) ? -2 : 0;
                     text = e.getClass().getSimpleName() + ": " + e.getMessage();
                 } finally {
                     if (c != null) c.disconnect();
+                    conns.remove(id);
+                }
+                if (cancelled.remove(id)) {
+                    streams.remove(id);
+                    return;
                 }
                 results.put(id, text);
                 js("window.__httpDone && window.__httpDone(" + JSONObject.quote(id) + "," + status + ")");
+            });
+        }
+
+        @JavascriptInterface
+        public String takeChunks(String id) {
+            StringBuilder sb = streams.get(id);
+            if (sb == null) return "";
+            synchronized (sb) {
+                String r = sb.toString();
+                sb.setLength(0);
+                return r;
+            }
+        }
+
+        @JavascriptInterface
+        public void cancel(String id) {
+            cancelled.add(id);
+            final HttpURLConnection c = conns.get(id);
+            if (c != null) pool.execute(c::disconnect);
+        }
+
+        @JavascriptInterface
+        public boolean speak(final String text) {
+            runOnUiThread(() -> {
+                if (tts == null) {
+                    tts = new TextToSpeech(MainActivity.this, st -> {
+                        ttsReady = st == TextToSpeech.SUCCESS;
+                        if (ttsReady) {
+                            tts.setLanguage(new Locale("tr", "TR"));
+                            tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "kalem");
+                        } else toast("Sesli okuma bu cihazda yok");
+                    });
+                } else if (ttsReady) {
+                    tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "kalem");
+                }
+            });
+            return true;
+        }
+
+        @JavascriptInterface
+        public void setDark(final boolean dark) {
+            runOnUiThread(() -> {
+                try {
+                    darkUi = dark;
+                    int c = dark ? 0xFF0E0F13 : 0xFFF5F5F8;
+                    getWindow().setStatusBarColor(c);
+                    getWindow().setNavigationBarColor(dark ? 0xFF0E0F13 : 0xFF000000);
+                    if (web != null) web.setBackgroundColor(c);
+                    View d = getWindow().getDecorView();
+                    int f = d.getSystemUiVisibility();
+                    if (dark) f &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR; else f |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                    if (!fullscreen) d.setSystemUiVisibility(f);
+                } catch (Exception ignored) {
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void stopSpeak() {
+            runOnUiThread(() -> {
+                if (tts != null) tts.stop();
             });
         }
 
