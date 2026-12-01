@@ -73,11 +73,13 @@ function drawPageBg(ctx, page) {
 }
 
 /* ---------- mürekkep motoru ---------- */
+// kalem basıncı: hafif yazışta da dolgun çizgi için yükseltilmiş eğri
+const pc = p => Math.pow(p < 0 ? 0 : p > 1 ? 1 : p, 0.6);
 const PEN_STYLES = {
-  fountain: { name: 'Dolma kalem', icon: 'nib', f: p => 0.3 + 1.3 * Math.pow(p, 0.9) },
-  ball: { name: 'Tükenmez', icon: 'ball', f: p => 0.86 + 0.28 * p },
-  brush: { name: 'Fırça', icon: 'brush', f: p => 0.06 + 2.2 * Math.pow(p, 1.35), taper: true },
-  pencil: { name: 'Kurşun kalem', icon: 'pencil', f: p => 0.62 + 0.55 * p, alpha: 0.92, grain: true },
+  fountain: { name: 'Dolma kalem', icon: 'nib', f: p => 0.5 + 0.95 * pc(p) },
+  ball: { name: 'Tükenmez', icon: 'ball', f: p => 0.9 + 0.22 * pc(p) },
+  brush: { name: 'Fırça', icon: 'brush', f: p => 0.12 + 1.75 * Math.pow(pc(p), 1.3), taper: true },
+  pencil: { name: 'Kurşun kalem', icon: 'pencil', f: p => 0.7 + 0.45 * pc(p), alpha: 0.92, grain: true },
 };
 const styleOf = s => PEN_STYLES[s.st] || PEN_STYLES.fountain;
 function strokeRadius(s, pr) {

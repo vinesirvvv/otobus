@@ -10,7 +10,7 @@ const Ed = {
   nb: null, pi: 0,
   view: { s: 1, x: 0, y: 0 },
   tool: 'pen',
-  opts: { pen: { c: '#1e1e24', w: 3, st: 'fountain' }, hl: { c: '#ffe14d', w: 24 }, eraser: { w: 30, mode: 'part' }, shape: { kind: 'rect', w: 3, fill: false }, text: { s: 26, f: 'sans' } },
+  opts: { pen: { c: '#1e1e24', w: 4, st: 'fountain' }, hl: { c: '#ffe14d', w: 24 }, eraser: { w: 30, mode: 'part' }, shape: { kind: 'rect', w: 3, fill: false }, text: { s: 26, f: 'sans' } },
   hist: new Map(),
   sel: null,
   penSeen: false,
@@ -42,6 +42,7 @@ const Ed = {
     onImageLoaded = () => { requestRender(); };
     const saved = Settings.v.tools;
     if (saved) deepMerge(Ed.opts, saved);
+    if ((Settings.v.toolsVer || 0) < 3) { Ed.opts.pen.w = Math.max(Ed.opts.pen.w, 4); Settings.v.toolsVer = 3; Settings.v.tools = Ed.opts; Settings.save(); }
     $$('#tools .tool').forEach(b => b.addEventListener('click', () => setTool(b.dataset.tool)));
     $('#btnUndo').onclick = () => undo();
     $('#btnRedo').onclick = () => redo();
@@ -407,9 +408,16 @@ const Ed = {
         requestRender(); return;
       }
       if (touches.length > 3) return;
+      if (isPenOnly() && Settings.v.fingerAction === 'erase' && Ed.tool !== 'hand' && !act) { startTool('eraser', e, P); return; }
       if (isPenOnly() || Ed.tool === 'hand') { startPan(P); return; }
     }
     if (e.pointerType === 'mouse') {
+      if (e.button === 2 && (Ed.penBtn || (window.AndroidBridge && AndroidBridge.penButton && AndroidBridge.penButton()))) {
+        if (act) return;
+        const t = buttonTool();
+        if (t) { startTool(t, e, P); if (act) { act.byButton = true; act.ptype = 'pen'; } noteButtonUse(t); }
+        return;
+      }
       if (e.button === 1 || (e.button === 0 && Ed.tool === 'hand')) { startPan(P); return; }
       if (e.button !== 0) return;
     }
@@ -768,7 +776,7 @@ const Ed = {
       commit([...pg.items.filter(x => !ids.has(x.id)), it]);
       setSel([it]);
       toast('Yazıya çevrildi ✓ (Geri al ile eski haline dönebilirsin)');
-    } catch (e) { toast(e.message, 4000); }
+    } catch (e) { toast(errText(e), 6000); }
   }
 
   /* ---------- yazı ---------- */

@@ -99,6 +99,7 @@ const DEFAULT_SETTINGS = {
   twoFingerUndo: true,
   holdShape: true,
   penButton: 'eraser',   // eraser | lasso | hl | none  (kalem yan tuşu)
+  fingerAction: 'pan',   // kalem modunda tek parmak: pan | erase
   stab: 1,               // titreme düzeltme 0-3
   lowLatency: true,
   dark: false,

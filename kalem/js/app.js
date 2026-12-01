@@ -300,6 +300,8 @@ const App = {
     penSel.value = S.penMode; penSel.onchange = () => { S.penMode = penSel.value; Settings.save(); Ed.updatePenPill(); };
     const penBtnSel = h('select', null, [['eraser', 'Silgi (basılı tutunca)'], ['lasso', 'Seçim (kement)'], ['hl', 'Fosforlu kalem'], ['none', 'Hiçbir şey']].map(([v, n]) => h('option', { value: v }, n)));
     penBtnSel.value = S.penButton || 'eraser'; penBtnSel.onchange = () => { S.penButton = penBtnSel.value; Settings.save(); };
+    const fingerSel = h('select', null, [['pan', 'Sayfayı kaydır'], ['erase', 'Sil (kaydırmak için iki parmak)']].map(([v, n]) => h('option', { value: v }, n)));
+    fingerSel.value = S.fingerAction || 'pan'; fingerSel.onchange = () => { S.fingerAction = fingerSel.value; Settings.save(); };
     const stabSel = h('select', null, [['0', 'Kapalı'], ['1', 'Hafif'], ['2', 'Orta'], ['3', 'Güçlü']].map(([v, n]) => h('option', { value: v }, n)));
     stabSel.value = String(S.stab == null ? 1 : S.stab); stabSel.onchange = () => { S.stab = +stabSel.value; Settings.save(); };
     // yapay zekâ
@@ -320,11 +322,11 @@ const App = {
     };
     fillAI();
     prov.onchange = () => { S.ai.provider = prov.value; Settings.save(); fillAI(); };
-    key.onchange = () => { S.ai.keys[prov.value] = key.value.trim(); S.ai.model[prov.value] = model.value.trim(); Settings.save(); };
+    key.onchange = () => { S.ai.keys[prov.value] = key.value.replace(/\s+/g, ''); S.ai.model[prov.value] = model.value.trim(); Settings.save(); AI._cands = null; };
     model.onchange = () => { S.ai.model[prov.value] = model.value.trim(); Settings.save(); };
     const test = h('button', { class: 'btn small' }, 'Test et');
     test.onclick = async () => {
-      S.ai.keys[prov.value] = key.value.trim(); S.ai.model[prov.value] = model.value.trim(); Settings.save();
+      S.ai.keys[prov.value] = key.value.replace(/\s+/g, ''); S.ai.model[prov.value] = model.value.trim(); Settings.save();
       aiSt.className = 'status'; aiSt.textContent = 'Deneniyor…';
       try { const t = await AI.ask({ prompt: 'Sadece "Hazırım!" yaz.' }); aiSt.className = 'status ok'; aiSt.textContent = '✓ ' + t.slice(0, 80) + ' (' + (await AI.model()) + ')'; fillAI(); }
       catch (e) { aiSt.className = 'status err'; aiSt.textContent = e.message; }
@@ -377,6 +379,7 @@ const App = {
         h('label', { class: 'field' }, h('span', null, 'Sadece kalemle çiz (avuç içi koruması)'), penSel),
         h('label', { class: 'field' }, h('span', null, 'Kalemin yan tuşu'), penBtnSel),
         h('p', { class: 'note', style: { marginTop: '-4px' } }, 'Tuşa basılı tutarak sayfaya dokun. Kalemin arka ucu (varsa) her zaman silgidir.'),
+        h('label', { class: 'field' }, h('span', null, 'Kalem modunda tek parmakla dokununca'), fingerSel),
         h('label', { class: 'field' }, h('span', null, 'Titreme düzeltme (daha düzgün çizgi)'), stabSel),
         sw('İki parmakla dokun = geri al, üç parmak = yinele', () => S.twoFingerUndo, v => { S.twoFingerUndo = v; }),
         sw('Düşük gecikmeli çizim', () => S.lowLatency !== false, v => { S.lowLatency = v; toast('Uygulamayı yeniden açınca geçerli olur'); }, 'Kalem ucunu daha hızlı takip eder. Ekranda titreme olursa kapat.'),

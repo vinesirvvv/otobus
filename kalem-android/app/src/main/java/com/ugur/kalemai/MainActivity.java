@@ -157,18 +157,74 @@ public class MainActivity extends Activity {
     public boolean dispatchTouchEvent(MotionEvent ev) {
         int action = ev.getActionMasked();
         updatePenButton(ev, action);
-        if (action >= SPEN_ACTION_DOWN && action <= SPEN_ACTION_CANCEL) {
-            // eski Samsung cihazlar: tuşlu kalem olaylarını normal dokunmaya çevir
-            int mapped = action == SPEN_ACTION_DOWN ? MotionEvent.ACTION_DOWN
-                    : action == SPEN_ACTION_UP ? MotionEvent.ACTION_UP
-                    : action == SPEN_ACTION_MOVE ? MotionEvent.ACTION_MOVE : MotionEvent.ACTION_CANCEL;
-            MotionEvent copy = MotionEvent.obtain(ev);
-            copy.setAction(mapped);
-            boolean r = super.dispatchTouchEvent(copy);
-            copy.recycle();
+        boolean spen = action >= SPEN_ACTION_DOWN && action <= SPEN_ACTION_CANCEL;
+        if (spen || (hasStylus(ev) && (ev.getButtonState() != 0 || hasEraserTool(ev)))) {
+            // Tuşlu kalem olayını, tarayıcının özel davranışlarına (uzun basma, sağ tık) takılmadan
+            // düz kalem dokunuşu olarak ilet. Tuşun basılı olduğunu web tarafı köprüden öğrenir.
+            int mapped = action;
+            if (action == SPEN_ACTION_DOWN) mapped = MotionEvent.ACTION_DOWN;
+            else if (action == SPEN_ACTION_UP) mapped = MotionEvent.ACTION_UP;
+            else if (action == SPEN_ACTION_MOVE) mapped = MotionEvent.ACTION_MOVE;
+            else if (action == SPEN_ACTION_CANCEL) mapped = MotionEvent.ACTION_CANCEL;
+            MotionEvent clean = plainStylusEvent(ev, mapped);
+            boolean r = super.dispatchTouchEvent(clean);
+            clean.recycle();
             return r;
         }
         return super.dispatchTouchEvent(ev);
+    }
+
+    private static boolean hasStylus(MotionEvent ev) {
+        for (int i = 0; i < ev.getPointerCount(); i++) {
+            int t = ev.getToolType(i);
+            if (t == MotionEvent.TOOL_TYPE_STYLUS || t == MotionEvent.TOOL_TYPE_ERASER) return true;
+        }
+        return false;
+    }
+
+    private static boolean hasEraserTool(MotionEvent ev) {
+        for (int i = 0; i < ev.getPointerCount(); i++) if (ev.getToolType(i) == MotionEvent.TOOL_TYPE_ERASER) return true;
+        return false;
+    }
+
+    /** Düğme durumu sıfırlanmış, silgi ucu kaleme çevrilmiş kopya (geçmiş noktalarıyla birlikte). */
+    private static MotionEvent plainStylusEvent(MotionEvent ev, int maskedAction) {
+        int n = ev.getPointerCount();
+        MotionEvent.PointerProperties[] props = new MotionEvent.PointerProperties[n];
+        for (int i = 0; i < n; i++) {
+            props[i] = new MotionEvent.PointerProperties();
+            ev.getPointerProperties(i, props[i]);
+            if (props[i].toolType == MotionEvent.TOOL_TYPE_ERASER) props[i].toolType = MotionEvent.TOOL_TYPE_STYLUS;
+        }
+        int action = maskedAction;
+        if (maskedAction == MotionEvent.ACTION_POINTER_DOWN || maskedAction == MotionEvent.ACTION_POINTER_UP) {
+            action |= ev.getActionIndex() << MotionEvent.ACTION_POINTER_INDEX_SHIFT;
+        }
+        int hs = ev.getHistorySize();
+        MotionEvent out;
+        if (hs == 0) {
+            out = MotionEvent.obtain(ev.getDownTime(), ev.getEventTime(), action, n, props, coordsAt(ev, -1),
+                    ev.getMetaState(), 0, ev.getXPrecision(), ev.getYPrecision(), ev.getDeviceId(),
+                    ev.getEdgeFlags(), ev.getSource(), ev.getFlags());
+        } else {
+            out = MotionEvent.obtain(ev.getDownTime(), ev.getHistoricalEventTime(0), action, n, props, coordsAt(ev, 0),
+                    ev.getMetaState(), 0, ev.getXPrecision(), ev.getYPrecision(), ev.getDeviceId(),
+                    ev.getEdgeFlags(), ev.getSource(), ev.getFlags());
+            for (int h = 1; h < hs; h++) out.addBatch(ev.getHistoricalEventTime(h), coordsAt(ev, h), ev.getMetaState());
+            out.addBatch(ev.getEventTime(), coordsAt(ev, -1), ev.getMetaState());
+        }
+        return out;
+    }
+
+    private static MotionEvent.PointerCoords[] coordsAt(MotionEvent ev, int pos) {
+        int n = ev.getPointerCount();
+        MotionEvent.PointerCoords[] c = new MotionEvent.PointerCoords[n];
+        for (int i = 0; i < n; i++) {
+            c[i] = new MotionEvent.PointerCoords();
+            if (pos < 0) ev.getPointerCoords(i, c[i]);
+            else ev.getHistoricalPointerCoords(i, pos, c[i]);
+        }
+        return c;
     }
 
     @Override
