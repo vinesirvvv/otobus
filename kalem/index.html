@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Kalem AI</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- ============ KÜTÜPHANE ============ -->
+  <section id="library" class="screen active">
+    <header class="lib-head">
+      <div class="brand"><img src="icons/icon-192.png" alt="" class="logo"><h1>Kalem AI</h1></div>
+      <label class="lib-search"><span data-icon="search"></span><input id="search" type="search" placeholder="Defterlerde ara" autocomplete="off"></label>
+      <button class="icon-btn sync-btn" id="btnSyncNow" title="Senkronize et"><span data-icon="cloud"></span><i class="sync-dot" id="syncDot"></i></button>
+      <button class="icon-btn" id="btnSettings" title="Ayarlar"><span data-icon="settings"></span></button>
+    </header>
+    <div class="lib-actions">
+      <button class="btn primary" id="btnNewNb"><span data-icon="plus"></span>Yeni defter</button>
+      <button class="btn" id="btnQuickNote"><span data-icon="pen"></span>Hızlı not</button>
+      <div class="spacer"></div>
+      <span class="lib-count" id="libCount"></span>
+    </div>
+    <div class="lib-scroll">
+      <div id="nbGrid" class="nb-grid"></div>
+      <div id="emptyLib" class="empty hidden">
+        <div class="empty-art"><span data-icon="book"></span></div>
+        <h2>Henüz defterin yok</h2>
+        <p>“Yeni defter” ile başla. Kalemle yaz, çiz; yapay zekâya sor.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ DÜZENLEYİCİ ============ -->
+  <section id="editor" class="screen">
+    <header class="ed-top">
+      <button class="icon-btn" id="btnBack" title="Defterler"><span data-icon="back"></span></button>
+      <button class="ed-title" id="edTitle" title="Adını değiştir">Defter</button>
+      <span class="save-state" id="saveState"></span>
+      <div class="spacer"></div>
+      <button class="icon-btn" id="btnUndo" title="Geri al"><span data-icon="undo"></span></button>
+      <button class="icon-btn" id="btnRedo" title="Yinele"><span data-icon="redo"></span></button>
+      <button class="icon-btn" id="btnImage" title="Resim ekle"><span data-icon="image"></span></button>
+      <button class="icon-btn" id="btnPages" title="Sayfalar"><span data-icon="pages"></span></button>
+      <button class="ai-btn" id="btnAI" title="Yapay zekâ"><span data-icon="sparkles"></span><b>AI</b></button>
+      <button class="icon-btn" id="btnMore" title="Diğer"><span data-icon="more"></span></button>
+    </header>
+    <div class="ed-tools">
+      <div class="tools" id="tools">
+        <button class="tool" data-tool="pen" title="Kalem"><span data-icon="pen"></span></button>
+        <button class="tool" data-tool="hl" title="Fosforlu kalem"><span data-icon="highlighter"></span></button>
+        <button class="tool" data-tool="eraser" title="Silgi"><span data-icon="eraser"></span></button>
+        <button class="tool" data-tool="lasso" title="Seç (kement)"><span data-icon="lasso"></span></button>
+        <button class="tool" data-tool="shape" title="Şekiller"><span data-icon="shapes"></span></button>
+        <button class="tool" data-tool="text" title="Yazı"><span data-icon="text"></span></button>
+        <button class="tool" data-tool="laser" title="Lazer işaretçi"><span data-icon="laser"></span></button>
+        <button class="tool" data-tool="hand" title="Kaydır"><span data-icon="hand"></span></button>
+      </div>
+      <div class="tsep"></div>
+      <div class="tool-opts" id="toolOpts"></div>
+    </div>
+    <div id="stage">
+      <canvas id="cvBase"></canvas>
+      <canvas id="cvLive"></canvas>
+      <div id="selBar" class="sel-bar hidden">
+        <button data-sel="ai"><span data-icon="sparkles"></span>Sor</button>
+        <button data-sel="color"><span data-icon="palette"></span>Renk</button>
+        <button data-sel="dup"><span data-icon="copy"></span>Çoğalt</button>
+        <button data-sel="front"><span data-icon="front"></span>Öne</button>
+        <button data-sel="del" class="danger"><span data-icon="trash"></span>Sil</button>
+      </div>
+      <div class="page-nav">
+        <button id="pgPrev" title="Önceki sayfa"><span data-icon="chev-left"></span></button>
+        <span id="pgInfo">1 / 1</span>
+        <button id="pgNext" title="Sonraki sayfa"><span data-icon="chev-right"></span></button>
+        <button id="pgAdd" title="Sayfa ekle"><span data-icon="plus"></span></button>
+      </div>
+      <button class="zoom-pill" id="zoomPill" title="Sığdır">100%</button>
+      <div class="pen-pill hidden" id="penPill"><span data-icon="pen"></span>Kalem modu</div>
+    </div>
+  </section>
+
+  <!-- ============ YAPAY ZEKÂ PANELİ ============ -->
+  <aside id="aiPanel" class="side-panel" aria-hidden="true">
+    <header class="sp-head">
+      <span data-icon="sparkles" class="sp-ico"></span>
+      <h2>Yapay Zekâ</h2>
+      <div class="spacer"></div>
+      <button class="icon-btn" id="aiNew" title="Yeni sohbet"><span data-icon="refresh"></span></button>
+      <button class="icon-btn" id="aiClose" title="Kapat"><span data-icon="close"></span></button>
+    </header>
+    <div class="ai-setup hidden" id="aiSetup"></div>
+    <div class="ai-body" id="aiBody">
+      <div class="ai-msgs" id="aiMsgs"></div>
+      <div class="ai-chips" id="aiChips">
+        <button data-q="ocr">✍️ Yazıya çevir</button>
+        <button data-q="sum">📝 Özetle</button>
+        <button data-q="solve">🧮 Çöz</button>
+        <button data-q="fix">✅ Yazımı düzelt</button>
+        <button data-q="explain">💡 Açıkla</button>
+        <button data-q="ideas">🧠 Fikir ver</button>
+        <button data-q="en">🌍 İngilizceye çevir</button>
+        <button data-q="draw">🎨 Çizdir</button>
+      </div>
+      <div class="ai-input">
+        <label class="ai-attach" id="aiAttachWrap"><input type="checkbox" id="aiAttach" checked><span id="aiAttachLbl">Sayfayı gönder</span></label>
+        <div class="ai-row">
+          <textarea id="aiText" rows="1" placeholder="Bir şey sor…"></textarea>
+          <button class="send" id="aiSend" title="Gönder"><span data-icon="send"></span></button>
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div id="panelShade" class="shade"></div>
+</div>
+
+<div id="modalRoot"></div>
+<div id="toasts"></div>
+<input type="file" id="fileImage" accept="image/*" hidden>
+<input type="file" id="fileBackup" hidden>
+
+<script src="js/util.js"></script>
+<script src="js/render.js"></script>
+<script src="js/editor.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/sync.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

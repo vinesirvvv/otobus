@@ -1,0 +1,86 @@
+name: Kalem AI APK
+
+on:
+  push:
+    branches: [kalem-ai]
+    paths:
+      - 'kalem/**'
+      - 'kalem-android/**'
+      - '.github/workflows/kalem-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kalem-apk
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Web uygulamasini APK icine kopyala
+        run: |
+          rm -rf kalem-android/app/src/main/assets/www
+          mkdir -p kalem-android/app/src/main/assets/www
+          cp -r kalem/* kalem-android/app/src/main/assets/www/
+          ls -R kalem-android/app/src/main/assets | head -50
+
+      - name: Imza anahtari
+        env:
+          KS_B64: ${{ secrets.KALEM_KEYSTORE }}
+          KS_PASS_SECRET: ${{ secrets.KALEM_KS_PASS }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "::add-mask::$KS_PASS_SECRET"
+            echo "KS_PASS=$KS_PASS_SECRET" >> "$GITHUB_ENV"
+          else
+            cp kalem-android/signing/release.jks "$RUNNER_TEMP/release.jks"
+            P="$(cat kalem-android/signing/pass.txt)"
+            echo "::add-mask::$P"
+            echo "KS_PASS=$P" >> "$GITHUB_ENV"
+          fi
+          echo "KS_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          echo "KS_ALIAS=kalem" >> "$GITHUB_ENV"
+
+      - name: APK derle
+        working-directory: kalem-android
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+        run: gradle assembleRelease --no-daemon --stacktrace
+
+      - name: APK dosyasini hazirla
+        run: |
+          cp kalem-android/app/build/outputs/apk/release/app-release.apk Kalem-AI.apk
+          ls -la Kalem-AI.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kalem-AI-apk
+          path: Kalem-AI.apk
+
+      - name: Indirme sayfasi (Release) olustur
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="kalem-ai-v${{ github.run_number }}"
+          gh release create "$TAG" Kalem-AI.apk \
+            --repo "${{ github.repository }}" \
+            --target "${{ github.sha }}" \
+            --title "Kalem AI 1.0.${{ github.run_number }}" \
+            --notes "Tabletine indir ve kur: Kalem-AI.apk dosyasina dokun." \
+            --latest

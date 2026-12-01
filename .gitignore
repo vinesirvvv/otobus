@@ -1,0 +1,5 @@
+kalem-android/app/build/
+kalem-android/build/
+kalem-android/.gradle/
+kalem-android/app/src/main/assets/www/
+*.apk
