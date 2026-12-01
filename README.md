@@ -4,9 +4,12 @@ Tablet için yapay zekâlı yazı ve çizim defteri.
 
 **İndir (Android):** [Kalem-AI.apk](https://github.com/vinesirvvv/otobus/releases/latest/download/Kalem-AI.apk)
 
-- Basınca duyarlı kalem, fosforlu kalem, silgi, kement (seç/taşı/büyüt), şekiller, yazı, lazer işaretçi
-- Basılı tutunca şekil düzeltme, iki parmakla geri alma, avuç içi koruması
-- Defterler, sayfalar, arka plan şablonları, PNG/PDF dışa aktarma, yedekleme
+- Basınca duyarlı pürüzsüz mürekkep: dolma kalem, tükenmez, fırça, kurşun kalem; titreme düzeltme, düşük gecikme
+- Kalemin yan tuşu = silgi (ayarlanabilir), kalemin arka ucu = silgi
+- Fosforlu kalem, silgi, kement (seç/taşı/büyüt/kopyala/kes/yapıştır), dolgulu şekiller, yazı tipleri, lazer işaretçi
+- Basılı tutunca şekil düzeltme, iki parmak = geri al, üç parmak = yinele, avuç içi koruması
+- El yazısını yerinde yazıya çevirme (AI)
+- Defterler, sayfalar, 8 sayfa şablonu (Cornell, milimetrik, nota…), PNG/PDF kaydetme ve paylaşma, tam ekran, yedekleme
 - Yapay zekâ: el yazısını yazıya çevirme, özet, soru çözme, yazım düzeltme, çeviri, çizdirme (Gemini veya Claude)
 - GitHub üzerinden cihazlar arası senkronizasyon (gizli depo)
 

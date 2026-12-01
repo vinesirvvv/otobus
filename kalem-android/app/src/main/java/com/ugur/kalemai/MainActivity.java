@@ -10,6 +10,9 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
 import android.util.Base64;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
@@ -21,6 +24,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 
+import androidx.core.content.FileProvider;
 import androidx.webkit.WebViewAssetLoader;
 
 import java.io.File;
@@ -36,6 +40,14 @@ public class MainActivity extends Activity {
     private WebView web;
     private ValueCallback<Uri[]> fileCallback;
     private WebViewAssetLoader assetLoader;
+    private volatile boolean penButton = false;
+    private boolean fullscreen = false;
+
+    // Samsung S Pen yan tuşu basılıyken gelen özel olaylar
+    private static final int SPEN_ACTION_DOWN = 211;
+    private static final int SPEN_ACTION_UP = 212;
+    private static final int SPEN_ACTION_MOVE = 213;
+    private static final int SPEN_ACTION_CANCEL = 214;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -117,6 +129,72 @@ public class MainActivity extends Activity {
         });
 
         web.addJavascriptInterface(new Bridge(), "AndroidBridge");
+    }
+
+    /* ---------- kalem yan tuşu ---------- */
+    private void updatePenButton(MotionEvent ev, int action) {
+        boolean stylus = false, pressed = false;
+        for (int i = 0; i < ev.getPointerCount(); i++) {
+            int t = ev.getToolType(i);
+            if (t == MotionEvent.TOOL_TYPE_STYLUS || t == MotionEvent.TOOL_TYPE_ERASER) stylus = true;
+            if (t == MotionEvent.TOOL_TYPE_ERASER) pressed = true;
+        }
+        if (action >= SPEN_ACTION_DOWN && action <= SPEN_ACTION_MOVE) { stylus = true; pressed = true; }
+        if (!stylus) return;
+        int bs = ev.getButtonState();
+        if ((bs & (MotionEvent.BUTTON_STYLUS_PRIMARY | MotionEvent.BUTTON_STYLUS_SECONDARY | MotionEvent.BUTTON_SECONDARY | MotionEvent.BUTTON_TERTIARY)) != 0) pressed = true;
+        if (action == SPEN_ACTION_UP || action == SPEN_ACTION_CANCEL || action == MotionEvent.ACTION_HOVER_EXIT) pressed = (bs & (MotionEvent.BUTTON_STYLUS_PRIMARY | MotionEvent.BUTTON_SECONDARY)) != 0;
+        setPenButton(pressed);
+    }
+
+    private void setPenButton(boolean pressed) {
+        if (pressed == penButton) return;
+        penButton = pressed;
+        if (web != null) web.evaluateJavascript("window.__penBtn && window.__penBtn(" + pressed + ")", null);
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        int action = ev.getActionMasked();
+        updatePenButton(ev, action);
+        if (action >= SPEN_ACTION_DOWN && action <= SPEN_ACTION_CANCEL) {
+            // eski Samsung cihazlar: tuşlu kalem olaylarını normal dokunmaya çevir
+            int mapped = action == SPEN_ACTION_DOWN ? MotionEvent.ACTION_DOWN
+                    : action == SPEN_ACTION_UP ? MotionEvent.ACTION_UP
+                    : action == SPEN_ACTION_MOVE ? MotionEvent.ACTION_MOVE : MotionEvent.ACTION_CANCEL;
+            MotionEvent copy = MotionEvent.obtain(ev);
+            copy.setAction(mapped);
+            boolean r = super.dispatchTouchEvent(copy);
+            copy.recycle();
+            return r;
+        }
+        return super.dispatchTouchEvent(ev);
+    }
+
+    @Override
+    public boolean dispatchGenericMotionEvent(MotionEvent ev) {
+        updatePenButton(ev, ev.getActionMasked());
+        return super.dispatchGenericMotionEvent(ev);
+    }
+
+    /* ---------- tam ekran ---------- */
+    @SuppressWarnings("deprecation")
+    private void applyFullscreen() {
+        View d = getWindow().getDecorView();
+        if (fullscreen) {
+            d.setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN
+                    | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        } else {
+            d.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        }
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && fullscreen) applyFullscreen();
     }
 
     private void openExternal(Uri u) {
@@ -209,6 +287,48 @@ public class MainActivity extends Activity {
                 return true;
             } catch (Exception e) {
                 toast("Kaydedilemedi: " + e.getMessage());
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public boolean penButton() {
+            return penButton;
+        }
+
+        @JavascriptInterface
+        public void setFullscreen(boolean on) {
+            runOnUiThread(() -> {
+                fullscreen = on;
+                applyFullscreen();
+            });
+        }
+
+        @JavascriptInterface
+        public boolean share(String base64, String name, String mime) {
+            try {
+                byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
+                File dir = new File(getCacheDir(), "share");
+                if (!dir.exists() && !dir.mkdirs()) return false;
+                File f = new File(dir, name.replaceAll("[\\\\/:*?\"<>|]", "_"));
+                FileOutputStream os = new FileOutputStream(f);
+                os.write(bytes);
+                os.close();
+                Uri uri = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".files", f);
+                Intent send = new Intent(Intent.ACTION_SEND);
+                send.setType(mime);
+                send.putExtra(Intent.EXTRA_STREAM, uri);
+                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                runOnUiThread(() -> {
+                    try {
+                        startActivity(Intent.createChooser(send, "Paylaş"));
+                    } catch (Exception e) {
+                        toast("Paylaşılamadı");
+                    }
+                });
+                return true;
+            } catch (Exception e) {
+                toast("Paylaşılamadı: " + e.getMessage());
                 return false;
             }
         }
