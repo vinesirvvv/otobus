@@ -14,6 +14,8 @@ const BGS = [
   { id: 'mm', name: 'Milimetrik' },
   { id: 'music', name: 'Nota' },
   { id: 'iso', name: 'İzometrik' },
+  { id: 'todo', name: 'Yapılacaklar' },
+  { id: 'week', name: 'Haftalık' },
 ];
 
 function drawPageBg(ctx, page) {
@@ -21,6 +23,14 @@ function drawPageBg(ctx, page) {
   ctx._dark = page.paper === 'dark';
   ctx.fillStyle = P.fill;
   ctx.fillRect(0, 0, PAGE_W, PAGE_H);
+  if (page.bgImg) {
+    const e = getImg(page.bgImg);
+    if (e.ok) {
+      const iw = e.img.naturalWidth, ih = e.img.naturalHeight, k = Math.min(PAGE_W / iw, PAGE_H / ih);
+      const w = iw * k, h = ih * k;
+      ctx.drawImage(e.img, (PAGE_W - w) / 2, (PAGE_H - h) / 2, w, h);
+    }
+  }
   const bg = page.bg || 'blank';
   ctx.save();
   if (bg === 'lined') {
@@ -62,6 +72,29 @@ function drawPageBg(ctx, page) {
     ctx.beginPath();
     for (let top = 130; top + 48 < PAGE_H - 40; top += 112) for (let k = 0; k < 5; k++) { const y = top + k * 12; ctx.moveTo(60, y); ctx.lineTo(PAGE_W - 60, y); }
     ctx.stroke();
+  } else if (bg === 'todo') {
+    ctx.strokeStyle = P.line; ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    for (let y = 170; y < PAGE_H - 40; y += 56) { ctx.moveTo(60, y); ctx.lineTo(PAGE_W - 60, y); }
+    ctx.stroke();
+    ctx.strokeStyle = P.margin; ctx.lineWidth = 2;
+    for (let y = 170; y < PAGE_H - 40; y += 56) { ctx.strokeRect(70, y - 40, 26, 26); }
+    ctx.fillStyle = P.margin; ctx.font = '700 34px system-ui, sans-serif'; ctx.textBaseline = 'alphabetic';
+    ctx.fillText('Yapılacaklar', 60, 90);
+  } else if (bg === 'week') {
+    const days = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar', 'Notlar'];
+    const top = 70, cw = (PAGE_W - 90) / 2, chh = (PAGE_H - top - 40) / 4;
+    ctx.strokeStyle = P.line; ctx.lineWidth = 1.6;
+    ctx.font = '700 24px system-ui, sans-serif'; ctx.fillStyle = P.margin; ctx.textBaseline = 'top';
+    days.forEach((d, i) => {
+      const x = 30 + (i % 2) * (cw + 30), y = top + Math.floor(i / 2) * chh;
+      ctx.strokeRect(x, y, cw, chh - 20);
+      ctx.fillText(d, x + 14, y + 12);
+      ctx.beginPath();
+      for (let ly = y + 80; ly < y + chh - 30; ly += 40) { ctx.moveTo(x + 14, ly); ctx.lineTo(x + cw - 14, ly); }
+      ctx.globalAlpha = 0.6; ctx.stroke(); ctx.globalAlpha = 1;
+    });
+    ctx.textBaseline = 'alphabetic';
   } else if (bg === 'iso') {
     ctx.fillStyle = P.dot;
     ctx.beginPath();
@@ -462,6 +495,15 @@ function densify(pts, step = 3) {
   }
   return out;
 }
+function tableLines(x0, y0, x1, y1) {
+  const minx = Math.min(x0, x1), maxx = Math.max(x0, x1), miny = Math.min(y0, y1), maxy = Math.max(y0, y1);
+  const W = maxx - minx, H = maxy - miny;
+  const cols = clamp(Math.round(W / 140), 1, 10), rows = clamp(Math.round(H / 56), 1, 20);
+  const lines = [densify([[minx, miny], [maxx, miny], [maxx, maxy], [minx, maxy], [minx, miny]])];
+  for (let c = 1; c < cols; c++) { const x = minx + W * c / cols; lines.push(densify([[x, miny], [x, maxy]])); }
+  for (let r = 1; r < rows; r++) { const y = miny + H * r / rows; lines.push(densify([[minx, y], [maxx, y]])); }
+  return lines;
+}
 function shapePoints(kind, x0, y0, x1, y1, w = 3) {
   const minx = Math.min(x0, x1), maxx = Math.max(x0, x1), miny = Math.min(y0, y1), maxy = Math.max(y0, y1);
   if (kind === 'line') return densify([[x0, y0], [x1, y1]]);
@@ -538,7 +580,7 @@ function recognizeShape(flat) {
 
 /* ---------- dışa aktarma ---------- */
 async function renderPageCanvas(page, scale = 1, white = false) {
-  await ensureImages(page.items);
+  await ensureImages(page.bgImg ? [...page.items, { t: 'i', src: page.bgImg }] : page.items);
   const c = document.createElement('canvas');
   c.width = Math.round(PAGE_W * scale); c.height = Math.round(PAGE_H * scale);
   const ctx = c.getContext('2d');

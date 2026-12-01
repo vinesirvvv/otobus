@@ -332,3 +332,16 @@ body.dark .msg.err .msg-body{background:#3a1520;color:#ff9db2}
 #toasts{position:fixed;left:50%;bottom:calc(84px + var(--safe-bottom));transform:translateX(-50%);z-index:90;display:flex;flex-direction:column;gap:8px;
   align-items:center;pointer-events:none;width:max-content;max-width:92vw}
 .toast{background:#191a22;color:#fff;padding:11px 18px;border-radius:14px;font-size:14px;box-shadow:var(--shadow);animation:pop .2s;text-align:center;font-weight:550}
+
+.sp-btn.on{background:var(--accent-soft);color:var(--accent)}
+
+.timer-pill{position:absolute;right:16px;bottom:calc(72px + var(--safe-bottom));display:flex;align-items:center;gap:7px;border-radius:14px;padding:10px 13px;
+  font-size:15px;font-weight:800;color:var(--accent);z-index:10;font-variant-numeric:tabular-nums}
+.timer-pill svg{width:17px;height:17px}
+.present-exit{position:absolute;right:16px;top:calc(16px + var(--safe-top));width:48px;height:48px;border-radius:50%;display:none;align-items:center;justify-content:center;z-index:25}
+.present-exit svg{width:22px;height:22px}
+body.present .ed-bar,body.present .zoom-pill,body.present .pen-pill{display:none!important}
+body.present .present-exit{display:flex}
+body.present .page-nav{opacity:.55}
+.pbar{height:8px;border-radius:5px;background:var(--panel-2);overflow:hidden;margin-top:12px}
+.pbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent-2));transition:width .2s}

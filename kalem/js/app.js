@@ -60,6 +60,9 @@ const App = {
     ]);
     $('#btnView').onclick = () => { Settings.v.libView = Settings.v.libView === 'list' ? 'grid' : 'list'; Settings.save(); this.renderGrid(); };
     this.updateGreet();
+    if (canPdf()) { $('#btnPdf').classList.remove('hidden'); $('#btnPdf').onclick = () => this.importPdf(null); }
+    $('#presentExit').onclick = () => this.togglePresent(false);
+    $('#timerPill').onclick = () => this.timerDlg();
     $('#btnBack').onclick = () => this.closeEditor();
     $('#edTitle').onclick = async () => {
       const t = await promptDlg('Defterin adı', Ed.nb.title);
@@ -75,9 +78,10 @@ const App = {
       try { await Ed.insertImageFile(f); } catch (e) { toast(e.message); }
     };
     $('#btnImage').onclick = () => {
-      if (!canCamera()) { fromGallery(); return; }
+      if (!canCamera()) { menuDlg('Resim ekle', [{ label: 'Galeriden seç', icon: 'image', onClick: fromGallery }, { label: 'Resmi sayfa arka planı yap', icon: 'bg', onClick: () => this.setPageBgFromFile() }]); return; }
       menuDlg('Resim ekle', [
         { label: 'Galeriden seç', icon: 'image', onClick: fromGallery },
+        { label: 'Resmi sayfa arka planı yap', icon: 'bg', onClick: () => this.setPageBgFromFile() },
         { label: 'Fotoğraf çek', icon: 'cam', onClick: async () => { const src = await takePhoto(); if (src) { try { await Ed.insertImageSrc(src, 560); } catch (e) { toast(e.message); } } } },
       ]);
     };
@@ -214,6 +218,7 @@ const App = {
   },
   async closeEditor() {
     this.closeAI();
+    this.togglePresent(false);
     await this.flushSave();
     Ed.close();
     $('#editor').classList.remove('active');
@@ -345,13 +350,20 @@ const App = {
     const st = { bg: pg.bg || 'blank', paper: pg.paper || 'white' };
     const tpl = this.templatePicker(st);
     const apply = all => { (all ? Ed.nb.pages : [pg]).forEach(p => { p.bg = st.bg; p.paper = st.paper; }); this.markDirty(); Ed.requestRender(); };
-    openModal({ title: 'Sayfa arka planı', body: tpl, actions: [{ label: 'Tüm sayfalara', onClick: () => apply(true) }, { label: 'Bu sayfaya', primary: true, onClick: () => apply(false) }] });
+    const acts = [{ label: 'Tüm sayfalara', onClick: () => apply(true) }, { label: 'Bu sayfaya', primary: true, onClick: () => apply(false) }];
+    if (pg.bgImg) acts.unshift({ label: 'Arka plan resmini kaldır', cls: 'danger', onClick: () => { delete pg.bgImg; this.markDirty(); Ed.requestRender(); } });
+    openModal({ title: 'Sayfa arka planı', body: tpl, actions: acts });
   },
   moreMenu() {
     const canShare = !!(window.AndroidBridge && AndroidBridge.share) || !!navigator.canShare;
     menuDlg('Diğer', [
       Ed.clip ? { label: 'Yapıştır', icon: 'paste', onClick: () => Ed.paste() } : null,
+      { label: 'Sunum modu (yayın için)', icon: 'present', onClick: () => this.togglePresent(true) },
+      { label: 'Çıkartma ekle', icon: 'smile', onClick: () => this.stickerDlg() },
       { label: 'Yapışkan not ekle', icon: 'sticky', onClick: () => Ed.addSticky() },
+      { label: 'Odak sayacı', icon: 'timer', onClick: () => this.timerDlg() },
+      { label: 'Sayfadaki el yazısını yazıya çevir (AI)', icon: 'ocr', onClick: () => Ed.pageToText() },
+      canPdf() ? { label: 'Bu deftere PDF ekle', icon: 'pdf', onClick: () => this.importPdf(Ed.nb) } : null,
       canDictate() ? { label: 'Sesle yazı ekle', icon: 'mic', onClick: () => Ed.dictateText() } : null,
       { label: 'Sayfa arka planı', icon: 'bg', onClick: () => this.bgDlg() },
       canShare ? { label: 'Bu sayfayı paylaş (resim)', icon: 'share', onClick: () => this.exportPng(true) } : null,
@@ -363,6 +375,93 @@ const App = {
       { label: 'Sayfayı temizle', icon: 'broom', danger: true, onClick: () => Ed.clearPage() },
       { label: 'Ayarlar', icon: 'settings', onClick: () => this.settingsDlg() },
     ]);
+  },
+  /* ---------- sunum modu ---------- */
+  togglePresent(on) {
+    const was = document.body.classList.contains('present');
+    if (on === was) return;
+    document.body.classList.toggle('present', on);
+    if (on) { this._prevTool = Ed.tool; Ed.clearSel(); Ed.setTool('laser', true); toast('Sunum modu: lazerle göster • çıkmak için ✕'); }
+    else if (this._prevTool) Ed.setTool(this._prevTool, true);
+    if (window.AndroidBridge && AndroidBridge.setFullscreen) AndroidBridge.setFullscreen(on || !!this.full);
+    setTimeout(() => Ed.fitPage(), 60);
+  },
+  /* ---------- çıkartmalar ---------- */
+  stickerDlg() {
+    const CATS = {
+      'Yüzler': '😀 😂 🥰 😎 🤩 😇 🤔 😴 😭 😡 🥳 🤯 😱 🙄 🤗 😋 👍 👏 🙏 💪',
+      'Okul': '📚 ✏️ 📐 📏 🧮 🔬 🧪 🌍 🎓 📝 📌 📎 🗓️ ⏰ 💡 🧠 ✅ ❌ ❗ ❓',
+      'Hayvanlar': '🐶 🐱 🐭 🐰 🦊 🐻 🐼 🐨 🦁 🐯 🐮 🐷 🐸 🐵 🐔 🐧 🦄 🐝 🦋 🐢',
+      'Kutlama': '🎉 🎊 🎈 🎁 🎂 🏆 🥇 ⭐ 🌟 ✨ 🔥 💯 ❤️ 💜 💙 💚 🧡 💛 🌈 ☀️',
+      'Doğa': '🌸 🌻 🌹 🍀 🌳 🌵 🍁 🌊 ⛰️ 🌙 ☁️ ⛄ 🍎 🍓 🍉 🍕 🍔 ☕ 🧁 🍫',
+    };
+    const body = h('div', null);
+    let close;
+    for (const [name, list] of Object.entries(CATS)) {
+      body.append(h('div', { class: 'note', style: { fontWeight: 700, margin: '10px 0 6px' } }, name),
+        h('div', { class: 'emojis' }, list.split(' ').map(e => h('button', { onclick: async () => { close(); await Ed.insertImageSrc(emojiPng(e), 150); } }, e))));
+    }
+    close = openModal({ title: 'Çıkartma ekle', body, wide: true });
+  },
+  /* ---------- odak sayacı ---------- */
+  timerDlg() {
+    const items = [25, 45, 60, 10, 5].map(m => ({ label: m + ' dakika', icon: 'timer', onClick: () => this.startTimer(m) }));
+    if (this.timer) items.unshift({ label: 'Sayacı durdur', icon: 'close', danger: true, onClick: () => this.stopTimer() });
+    menuDlg('Odak sayacı', items);
+  },
+  startTimer(min) {
+    this.stopTimer();
+    const end = Date.now() + min * 60000;
+    const pill = $('#timerPill');
+    pill.classList.remove('hidden');
+    const tick = () => {
+      const left = Math.max(0, end - Date.now()), m = Math.floor(left / 60000), sec = Math.floor(left / 1000) % 60;
+      pill.lastChild.textContent = `${m}:${String(sec).padStart(2, '0')}`;
+      if (left <= 0) { this.stopTimer(); beep(); try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch (_) { } toast('⏰ Süre doldu! Mola zamanı 🎉', 5000); }
+    };
+    this.timer = setInterval(tick, 1000); tick();
+    toast(min + ' dakikalık odak başladı 💪');
+  },
+  stopTimer() { clearInterval(this.timer); this.timer = null; $('#timerPill').classList.add('hidden'); },
+  /* ---------- PDF içe aktarma ---------- */
+  importPdf(target) {
+    if (!canPdf()) { toast('PDF içe aktarma uygulamada çalışır'); return; }
+    const t = h('div', { class: 'note', style: { fontSize: '15px' } }, 'PDF seç…');
+    const bar = h('div', { class: 'pbar' }, h('i'));
+    let close = null;
+    window.__pdfProgress = (i, n) => {
+      if (!close) close = openModal({ title: 'PDF içe aktarılıyor', body: h('div', null, t, bar) });
+      t.textContent = `Sayfa ${i} / ${n} hazırlanıyor…`; bar.firstChild.style.width = Math.round(i / n * 100) + '%';
+    };
+    window.__pdfDone = async ok => {
+      if (close) close();
+      if (!ok) return;
+      const n = +AndroidBridge.take('pdf_count') || 0, name = AndroidBridge.take('pdf_name') || 'PDF';
+      const pages = [];
+      for (let i = 0; i < n; i++) { const src = AndroidBridge.take('pdf_' + i); if (src) pages.push({ id: uid(), bg: 'blank', paper: 'white', bgImg: src, items: [] }); }
+      if (!pages.length) { toast('PDF’te sayfa bulunamadı'); return; }
+      if (target && Ed.nb === target) {
+        target.pages.push(...pages); this.markDirty(); Ed.updatePageInfo(); Ed.goPage(target.pages.length - pages.length, true);
+        toast(pages.length + ' sayfa eklendi ✓');
+      } else {
+        const now = Date.now();
+        const nb = { id: uid(), title: name, color: '#e5484d', emoji: '📄', createdAt: now, updatedAt: now, lastPage: 0, pages };
+        try { nb.thumb = await makeThumb(pages[0]); } catch (_) { }
+        await DB.putNb(nb); await this.refreshLibrary(); this.openEditorWith(nb); Sync.schedule();
+        toast(pages.length + ' sayfalık PDF açıldı — üstüne yazabilirsin ✍️', 4000);
+      }
+    };
+    AndroidBridge.importPdf();
+  },
+  async setPageBgFromFile() {
+    const f = await pickFile($('#fileImage'));
+    if (!f) return;
+    const url = await readAsDataURL(f), img = await loadImg(url);
+    const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+    Ed.page().bgImg = c.toDataURL('image/jpeg', 0.85); Ed.page().bg = 'blank';
+    this.markDirty(); Ed.requestRender(); toast('Resim sayfa arka planı yapıldı');
   },
   toggleFull() {
     this.full = !this.full;
@@ -563,12 +662,27 @@ const App = {
     if (Modals.length) { Modals[Modals.length - 1](); return 1; }
     if (this.aiOpen()) { this.closeAI(); return 1; }
     if ($('#editor').classList.contains('active')) {
+      if (document.body.classList.contains('present')) { this.togglePresent(false); return 1; }
       if (Ed.sel) { Ed.clearSel(); return 1; }
       this.closeEditor(); return 1;
     }
     return 0;
   },
 };
+const canPdf = () => !!(window.AndroidBridge && AndroidBridge.importPdf);
+function emojiPng(e) {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = '200px "Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif';
+  g.fillText(e, 128, 140);
+  return c.toDataURL('image/png');
+}
+function beep() {
+  try {
+    const A = window.AudioContext || window.webkitAudioContext, ac = new A();
+    [0, 0.35, 0.7].forEach(t => { const o = ac.createOscillator(), gn = ac.createGain(); o.frequency.value = 880; o.connect(gn); gn.connect(ac.destination); gn.gain.setValueAtTime(0.25, ac.currentTime + t); gn.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + t + 0.3); o.start(ac.currentTime + t); o.stop(ac.currentTime + t + 0.3); });
+  } catch (_) { }
+}
 const safeName = s => (s || 'defter').replace(/[\\/:*?"<>|]+/g, '').trim().slice(0, 60) || 'defter';
 
 App.init();

@@ -293,6 +293,28 @@ function mdLite(s) {
 }
 const plainText = s => s.replace(/```/g, '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/`([^`]+)`/g, '$1').replace(/^#{1,6}\s*/gm, '').replace(/^\s*[-*]\s+/gm, '• ');
 
+/* ---------- akıcı yazı (daktilo) ---------- */
+function typewriter(el, onFrame) {
+  let target = '', shown = 0, raf = 0, done = false, onDone = null;
+  const clean = t => t.replace(/\*\*([^*]*)$/, '$1').replace(/`([^`]*)$/, '$1');
+  const step = () => {
+    raf = 0;
+    const rem = target.length - shown;
+    if (rem > 0) {
+      shown = Math.min(target.length, shown + Math.max(done ? 2 : 1, Math.ceil(rem / (done ? 8 : 22))));
+      el.innerHTML = mdLite(shown < target.length ? clean(target.slice(0, shown)) : target) + (shown < target.length || !done ? '<span class="caret"></span>' : '');
+      onFrame && onFrame();
+    }
+    if (shown < target.length) raf = requestAnimationFrame(step);
+    else if (done && onDone) { const f = onDone; onDone = null; f(); }
+  };
+  return {
+    push(t) { target = t; if (!raf) raf = requestAnimationFrame(step); },
+    finish(t) { target = t; done = true; return new Promise(r => { onDone = r; if (!raf) raf = requestAnimationFrame(step); }); },
+    stop() { if (raf) cancelAnimationFrame(raf); raf = 0; },
+  };
+}
+
 /* ---------- panel ---------- */
 const SUGGESTIONS = [
   ['ocr', '✍️', 'Yazıya çevir', 'El yazını metne dönüştür'],
@@ -314,7 +336,11 @@ const AIPanel = {
   attach: true,
   init() {
     $('#aiClose').onclick = () => App.closeAI();
-    $('#aiNew').onclick = () => { this.history = []; this.renderWelcome(); };
+    $('#aiNew').onclick = () => { this.history = []; stopSpeak(); this.renderWelcome(); };
+    const sp = $('#aiSpeak');
+    const updSp = () => { sp.classList.toggle('on', !!Settings.v.aiSpeak); sp.title = Settings.v.aiSpeak ? 'Sesli yanıt: açık' : 'Sesli yanıt: kapalı'; };
+    sp.onclick = () => { Settings.v.aiSpeak = !Settings.v.aiSpeak; Settings.save(); updSp(); if (!Settings.v.aiSpeak) stopSpeak(); toast(Settings.v.aiSpeak ? 'Cevaplar sesli okunacak 🔊' : 'Sesli yanıt kapalı'); };
+    updSp();
     $('#aiSend').onclick = () => this.send();
     const ta = $('#aiText');
     ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = Math.min(140, ta.scrollHeight) + 'px'; });
@@ -426,24 +452,22 @@ const AIPanel = {
     this.addMsg('user', (image ? `<img src="${image.dataUrl}" alt="">` : '') + esc(label || prompt));
     const m = this.addMsg('ai', '<div class="typing"><i></i><i></i><i></i></div><div class="prog">Düşünüyor…</div>');
     AI.onProgress = t => { const n = m.body.querySelector('.prog'); if (n) n.textContent = t; };
-    let raf = 0, latest = '';
-    const onText = t => {
-      latest = t;
-      if (raf) return;
-      raf = requestAnimationFrame(() => { raf = 0; m.body.innerHTML = mdLite(latest) + '<span class="caret"></span>'; const box = $('#aiMsgs'); if (box.scrollHeight - box.scrollTop - box.clientHeight < 160) box.scrollTop = box.scrollHeight; });
-    };
+    const box = $('#aiMsgs');
+    const tw = typewriter(m.body, () => { if (box.scrollHeight - box.scrollTop - box.clientHeight < 180) box.scrollTop = box.scrollHeight; });
+    const onText = t => tw.push(t);
     try {
       const text = await AI.ask({ history: this.history.slice(-10), prompt, image, onText });
-      cancelAnimationFrame(raf);
+      await tw.finish(text);
       this.history.push({ role: 'user', text: prompt + (image ? ' [sayfa görüntüsü eklendi]' : '') }, { role: 'assistant', text });
       m.body.innerHTML = mdLite(text);
       m.body.append(this.actions(text));
+      if (Settings.v.aiSpeak) speak(plainText(text));
     } catch (e) {
-      cancelAnimationFrame(raf);
+      tw.stop();
       m.remove();
       this.addMsg('err', esc(errText(e)));
     } finally { this.busy = false; $('#aiSend').disabled = false; AI.onProgress = null; }
-    const box = $('#aiMsgs'); box.scrollTop = box.scrollHeight;
+    box.scrollTop = box.scrollHeight;
   },
   actions(text) {
     const pt = plainText(text);

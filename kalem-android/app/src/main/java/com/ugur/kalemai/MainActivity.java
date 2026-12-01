@@ -4,7 +4,12 @@ import android.app.Activity;
 import android.content.ClipData;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Color;
 import android.graphics.Matrix;
+import android.graphics.pdf.PdfRenderer;
+import android.database.Cursor;
+import android.os.ParcelFileDescriptor;
+import android.provider.OpenableColumns;
 import android.media.ExifInterface;
 import android.speech.RecognizerIntent;
 import android.speech.tts.TextToSpeech;
@@ -61,6 +66,7 @@ public class MainActivity extends Activity {
     private static final int REQ_FILE = 4711;
     private static final int REQ_SPEECH = 4712;
     private static final int REQ_PHOTO = 4713;
+    private static final int REQ_PDF = 4714;
 
     private final ExecutorService pool = Executors.newFixedThreadPool(4);
     private final ConcurrentHashMap<String, String> results = new ConcurrentHashMap<>();
@@ -317,6 +323,52 @@ public class MainActivity extends Activity {
         return new String(bo.toByteArray(), StandardCharsets.UTF_8);
     }
 
+    private String displayName(Uri uri) {
+        String name = "PDF";
+        try (Cursor c = getContentResolver().query(uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (c != null && c.moveToFirst()) name = c.getString(0);
+        } catch (Exception ignored) {
+        }
+        return name.replaceAll("(?i)\\.pdf$", "");
+    }
+
+    /** PDF sayfalarını JPEG'e çevirip web tarafına verir (PdfRenderer, API 21+). */
+    private void renderPdf(final Uri uri) {
+        pool.execute(() -> {
+            ParcelFileDescriptor pfd = null;
+            PdfRenderer r = null;
+            try {
+                pfd = getContentResolver().openFileDescriptor(uri, "r");
+                r = new PdfRenderer(pfd);
+                int n = Math.min(r.getPageCount(), 150);
+                results.put("pdf_name", displayName(uri));
+                for (int i = 0; i < n; i++) {
+                    PdfRenderer.Page pg = r.openPage(i);
+                    int w = 1400;
+                    int h = Math.max(1, Math.round(w * (float) pg.getHeight() / Math.max(1, pg.getWidth())));
+                    if (h > 2400) { w = Math.round(w * 2400f / h); h = 2400; }
+                    Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+                    bmp.eraseColor(Color.WHITE);
+                    pg.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
+                    pg.close();
+                    ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                    bmp.compress(Bitmap.CompressFormat.JPEG, 82, bo);
+                    bmp.recycle();
+                    results.put("pdf_" + i, "data:image/jpeg;base64," + Base64.encodeToString(bo.toByteArray(), Base64.NO_WRAP));
+                    js("window.__pdfProgress && window.__pdfProgress(" + (i + 1) + "," + n + ")");
+                }
+                results.put("pdf_count", String.valueOf(n));
+                js("window.__pdfDone && window.__pdfDone(true)");
+            } catch (Exception e) {
+                toast("PDF açılamadı: " + e.getMessage());
+                js("window.__pdfDone && window.__pdfDone(false)");
+            } finally {
+                try { if (r != null) r.close(); } catch (Exception ignored) { }
+                try { if (pfd != null) pfd.close(); } catch (Exception ignored) { }
+            }
+        });
+    }
+
     private void handlePhoto() {
         pool.execute(() -> {
             try {
@@ -366,6 +418,11 @@ public class MainActivity extends Activity {
             }
             if (text != null) results.put("speech", text);
             js("window.__speechDone && window.__speechDone(" + (text != null) + ")");
+            return;
+        }
+        if (requestCode == REQ_PDF) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) renderPdf(data.getData());
+            else js("window.__pdfDone && window.__pdfDone(false)");
             return;
         }
         if (requestCode == REQ_PHOTO) {
@@ -621,6 +678,22 @@ public class MainActivity extends Activity {
                 } catch (Exception e) {
                     toast("Kamera açılamadı");
                     js("window.__photoDone && window.__photoDone(false)");
+                }
+            });
+            return true;
+        }
+
+        @JavascriptInterface
+        public boolean importPdf() {
+            runOnUiThread(() -> {
+                try {
+                    Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                    i.setType("application/pdf");
+                    startActivityForResult(i, REQ_PDF);
+                } catch (Exception e) {
+                    toast("Dosya seçici açılamadı");
+                    js("window.__pdfDone && window.__pdfDone(false)");
                 }
             });
             return true;
