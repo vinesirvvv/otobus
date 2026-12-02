@@ -260,6 +260,7 @@ button{cursor:pointer}
 .tcard .row{display:flex;gap:6px;margin-top:6px}
 .tcard .row button{flex:1}
 .tcard.play{border-color:var(--teal);box-shadow:0 0 0 3px rgba(42,157,143,.18)}
+.sb:disabled{opacity:.38;pointer-events:none}
 #nextR{display:block;width:100%;margin-top:8px;padding:7px 10px;border:0;border-radius:12px;background:var(--teal);color:#fff;font:900 clamp(13px,1.9vw,16px)/1 var(--fb);letter-spacing:.04em;box-shadow:0 3px 0 rgba(34,22,74,.3);cursor:pointer}
 #nextR:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(34,22,74,.3)}
 /* son 30 saniye */
@@ -273,7 +274,7 @@ button{cursor:pointer}
   <div id="hud">
     <div class="card lbc"><span class="tape"></span><div class="lbh"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M12 2.5l2.7 5.9 6.4.7-4.8 4.3 1.4 6.3L12 16.5l-5.7 3.2 1.4-6.3-4.8-4.3 6.4-.7z" fill="#F4B63F" stroke="#2B2350" stroke-width="1.6" stroke-linejoin="round"/></svg><b>Taraftar yıldızları</b></div><ol id="lb"></ol></div>
     <div class="rcol">
-      <div class="ctl"><span id="mode"><i></i><span id="modeT">Elle</span></span><button class="ibtn" id="camBtn" aria-label="Kamerayı göster ya da gizle"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="13" height="12" rx="2.5"/><path d="M15.5 10.5l6-3.5v10l-6-3.5"/><path class="sl" d="M3 3l18 18"/></svg></button><button class="ibtn" id="fsBtn" aria-label="Tam ekran"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><button class="ibtn" id="gear" aria-label="Yayıncı paneli"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3h-4l-.4 2.9a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1L11 21h4l.4-2.9c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5L19.4 13zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg></button></div>
+      <div class="ctl"><span id="mode"><i></i><span id="modeT">Bağlı değil</span></span><button class="ibtn" id="camBtn" aria-label="Kamerayı göster ya da gizle"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="13" height="12" rx="2.5"/><path d="M15.5 10.5l6-3.5v10l-6-3.5"/><path class="sl" d="M3 3l18 18"/></svg></button><button class="ibtn" id="fsBtn" aria-label="Tam ekran"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><button class="ibtn" id="gear" aria-label="Yayıncı paneli"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3h-4l-.4 2.9a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1L11 21h4l.4-2.9c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5L19.4 13zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg></button></div>
       <div class="card meter" id="meter"><span class="tape mu"></span>
         <div class="mt"><svg viewBox="0 0 24 24" width="26" height="26"><circle cx="12" cy="13" r="9" fill="#fff"/><circle cx="12" cy="13" r="7.4" fill="#2B2350"/><path d="M12 8.5v4.6l3 1.8" stroke="#FFE066" stroke-width="2" fill="none" stroke-linecap="round"/><rect x="9.6" y="1.6" width="4.8" height="2.6" rx="1" fill="#fff"/></svg><b id="rT">Tur 1</b><b id="rC" class="rc">3:00</b></div>
         <div class="mbar"><i id="rF"></i></div>
@@ -475,9 +476,10 @@ button{cursor:pointer}
   </section>
 
   <section class="tab" data-tab="test">
+    <p class="fine" id="tLock" hidden style="margin:0 0 10px;padding:10px 12px;border-radius:12px;background:#FFE0DB;color:#8A2A1C;font-weight:800">Canlı bağlantı açıkken deneme düğmeleri kapalı. Yayında sahte kişi, yorum ya da hediye görünürse TikTok bunu sahte etkileşim sayıp “bütünlük ve özgünlük” ihlali veriyor.</p>
     <div class="grp">
       <h3>Elle kişi ekle</h3>
-      <p>Bağlantı yokken birini elle tribüne ekleyebilirsin.</p>
+      <p>Sadece yayın kapalıyken dene. Yayındayken asla kullanma.</p>
       <label for="aName">İsim</label>
       <input id="aName" placeholder="İsim yaz" autocomplete="off">
       <label for="aTeam">Takımı</label>
@@ -487,7 +489,7 @@ button{cursor:pointer}
       <button class="sb pk w" id="aBtn">Tribüne ekle</button>
     </div>
     <div class="grp g3">
-      <h3>Olayları dene</h3>
+      <h3>Olayları dene (yayın kapalıyken)</h3>
       <div class="tb">
         <button class="sb" id="tLike">+12 yorum</button><button class="sb" id="tLike2">+30 beğeni</button>
         <button class="sb gd" id="tJ0">Bayrak salla</button><button class="sb gd" id="tJ1">Rüzgâr</button>
@@ -511,6 +513,7 @@ button{cursor:pointer}
         <li><b>Konuş:</b> mikrofonun açık olsun; gelenleri adıyla selamla, oyunu anlat, olanlara tepki ver. Sadece oyunun döndüğü sessiz yayın “otomatik içerik” sayılıyor.</li>
         <li><b>Oyunu yalnız bırakma:</b> yeni turu sen başlatırsın. Kalkacaksan canlıyı duraklat ya da bitir.</li>
         <li><b>Hediye isteme:</b> hediyeye ödül, çekiliş ya da söz verme. Hediye atana adıyla teşekkür etmek serbest.</li>
+        <li><b>İkinci hesap yok:</b> kendi yayınına başka hesabınla girip yorum ya da hediye atma, arkadaşlarla anlaşıp hediye attırma. TikTok bunu sahte etkileşim sayıyor ve “bütünlük ve özgünlük” ihlali veriyor. Denemek için yayın kapalıyken Test sekmesini kullan.</li>
         <li><b>Saatlerce aynı oyun olmasın:</b> arada sohbet et ya da başka oyuna geç.</li>
         <li><b>Kavgayı büyütme:</b> birbirine kızgın ülkeleri yan yana koymak şikâyet getirir. Kavgacı yorum yazanları TikTok’un yorum filtresiyle ve moderatörle sustur; oyun da hakaret içeren yorumları göstermez ve saymaz.</li>
       </ul>
@@ -1303,7 +1306,9 @@ const CLOSE={4005:['Yayın bitti',0],4400:['Bağlantı ayarları geçersiz',0],4
 const logL=[];
 function log(t){const d=new Date();logL.unshift(d.toLocaleTimeString('tr-TR')+'  '+t);logL.length=Math.min(logL.length,12);$('#log').textContent=logL.join('\n')}
 function setStatus(k,t){$('#st').className=k;$('#stT').textContent=t;liveOk=k==='ok';setMode(k)}
-function setMode(k){const m=$('#mode'),mt=$('#modeT');k=k||(ws?$('#st').className:'');if(ws&&k==='ok'){m.className='ok';mt.textContent='Canlı'}else if(ws&&k==='wait'){m.className='wait';mt.textContent='Bağlanıyor'}else if(k==='err'){m.className='err';mt.textContent='Bağlantı yok'}else{m.className='';mt.textContent='Elle'}}
+function setMode(k){const m=$('#mode'),mt=$('#modeT');k=k||(ws?$('#st').className:'');if(ws&&k==='ok'){m.className='ok';mt.textContent='Canlı'}else if(ws&&k==='wait'){m.className='wait';mt.textContent='Bağlanıyor'}else if(k==='err'){m.className='err';mt.textContent='Bağlantı yok'}else{m.className='';mt.textContent='Bağlı değil'}lockTest(!!ws||wsWant)}
+const FAKEB=['aBtn','tLike','tLike2','tJ0','tJ1','tJ2','tJ3','tJ4','tJ5','tBay','tOut'];
+function lockTest(on){const n=document.getElementById('tLock');if(n)n.hidden=!on;for(const id of FAKEB){const b=document.getElementById(id);if(b)b.disabled=on}}
 function connect(){
   S.user=$('#lUser').value.trim().replace(/^@/,'');S.key=$('#lKey').value.trim();S.wsUrl=$('#lUrl').value.trim();save();
   if(!S.wsUrl&&(!S.user||!S.key)){setStatus('err','Kullanıcı adını ve API anahtarını yaz');return}
