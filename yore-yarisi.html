@@ -347,13 +347,14 @@ button{cursor:pointer}
       <select id="oSel"></select>
       <label class="fbtn" for="oFile">Bu yöreye hava ekle</label><input type="file" id="oFile" accept="audio/*" multiple hidden>
       <p class="fine" id="oList"></p>
-      <p class="fine">Şarkılar bu tablette saklanır. Öndeki değişince hava yumuşakça diğer yörenin havasına geçer; çok sık değişmesin diye en az 9 saniye bekler. Havası olmayan yöre öne geçerse dahili davul çalar. Ekranda bir flama direğine dokunursan o yörenin havası çalar, bir daha dokunursan durur. Telifli kayıtlar TikTok’ta yayının sesinin kısılmasına yol açabilir.</p>
+      <p class="fine">Şarkılar bu tablette saklanır. Öndeki değişince hava yumuşakça diğer yörenin havasına geçer; çok sık değişmesin diye en az 9 saniye bekler. Senin hava eklemediğin yöre öne geçerse oyunun kendi çaldığı telifsiz yöre havası çalar. Ekranda bir flama direğine dokunursan o yörenin havası çalar, bir daha dokunursan durur. Telifli kayıtlar TikTok’ta yayının sesinin kısılmasına yol açabilir.</p>
     </div>
     <div class="grp g4">
-      <h3>Dahili davul</h3>
-      <p>Oyunun kendi çaldığı davul. Reklam ve telif sorunu yok. Meydan coştukça tempo hızlanır; yöre havası çalarken kısılır.</p>
-      <label class="chk"><input type="checkbox" id="yOn">Davul çalsın</label>
-      <label class="chk"><input type="checkbox" id="yZur">Zurna da çalsın</label>
+      <h3>Dahili yöre havaları</h3>
+      <p>Oyunun kendi çaldığı, telifsiz havalar: Trakya karşılama (klarnet), Karadeniz horon (kemençe), Ege zeybek (zurna), İç Anadolu kaşık havası (bağlama ve kaşık), Akdeniz teke (kemane), Doğu bar (zurna), Güneydoğu halay (davul zurna). Öndeki yörenin havası çalar, öne başka yöre geçince ölçü bitince ona geçer. Meydan coştukça tempo hızlanır. Reklam yok, telif yok, dosya gerekmez.</p>
+      <label class="chk"><input type="checkbox" id="yOn">Dahili müzik çalsın</label>
+      <label class="chk"><input type="checkbox" id="yHava">Öndeki yörenin havası çalsın (kapalıysa düz davul)</label>
+      <label class="chk"><input type="checkbox" id="yZur">Ezgi de çalsın (kapalıysa sadece ritim)</label>
       <label class="chk"><input type="checkbox" id="yMix">Kendi şarkım çalarken davul da devam etsin</label>
       <label for="yVol">Müzik sesi</label>
       <input type="range" id="yVol" min="0" max="100">
@@ -375,7 +376,7 @@ button{cursor:pointer}
     <div class="grp g3">
       <h3>Çalma listesi</h3>
       <ol class="songs" id="songs"></ol>
-      <p class="fine">YouTube ve Spotify linkleri sadece ses olarak çalınamaz. Telifli şarkılar TikTok’ta yayının sesinin kapatılmasına yol açabilir; dahili davul bu açıdan güvenli.</p>
+      <p class="fine">YouTube ve Spotify linkleri sadece ses olarak çalınamaz. Telifli şarkılar TikTok’ta yayının sesinin kapatılmasına yol açabilir; dahili yöre havaları bu açıdan güvenli.</p>
       <label class="chk"><input type="checkbox" id="mSkip">İzleyiciler “geç” yazıp şarkıyı değiştirebilir</label>
       <label for="mSkipN">Şarkı kaç “geç” yorumuyla değişsin?</label>
       <select id="mSkipN"><option value="2">2 kişi</option><option value="3">3 kişi</option><option value="5">5 kişi</option><option value="10">10 kişi</option></select>
@@ -573,7 +574,7 @@ const $=s=>document.querySelector(s);
 const cv=$('#cv'),ctx=cv.getContext('2d'),fxc=$('#fx'),fctx=fxc.getContext('2d'),feed=$('#feed'),bn=$('#banner');
 const TAU=Math.PI*2;
 const store={get(k,d){try{const v=localStorage.getItem('yry1.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('yry1.'+k,JSON.stringify(v))}catch(e){}}};
-const DEF={user:'',key:'',wsUrl:'',act:['tr','kd','eg','ia','dg'],myTeam:'tr',cust:[],roundMin:3,brkSec:15,idle:5,names:'hep',bub:true,reg:'karisik',face:false,faceSz:'m',facePos:'br',camHide:false,puppet:true,pupG:'e',camF:'guz',camDeco:true,camEv:true,fEff:'yok',fHat:true,fMask:'bebek',camCap:'Yöre Yarışı',seatOn:true,seatMin:30,jTh:[1,10,30,100,500,1000],leg:false,sound:true,ttsJ:false,filt:true,fx:true,marsWin:true,marsGift:true,marsVol:90,leadMusic:true,tShuf:false,ptMode:'kelime',numOn:true,kw:{},yOn:true,yZur:false,yVol:60,yMix:false,mvol:80,mshuf:false,mauto:false,mskip:true,mskipN:3,links:[],hucOn:true,sonOn:true,helpOn:true,likeN:100,hostRound:true,safeV:0};
+const DEF={user:'',key:'',wsUrl:'',act:['tr','kd','eg','ia','dg'],myTeam:'tr',cust:[],roundMin:3,brkSec:15,idle:5,names:'hep',bub:true,reg:'karisik',face:false,faceSz:'m',facePos:'br',camHide:false,puppet:true,pupG:'e',camF:'guz',camDeco:true,camEv:true,fEff:'yok',fHat:true,fMask:'bebek',camCap:'Yöre Yarışı',seatOn:true,seatMin:30,jTh:[1,10,30,100,500,1000],leg:false,sound:true,ttsJ:false,filt:true,fx:true,marsWin:true,marsGift:true,marsVol:90,leadMusic:true,tShuf:false,ptMode:'kelime',numOn:true,kw:{},yOn:true,yZur:true,yHava:true,yVol:60,yMix:false,mvol:80,mshuf:false,mauto:false,mskip:true,mskipN:3,links:[],hucOn:true,sonOn:true,helpOn:true,likeN:100,hostRound:true,safeV:0};
 const S=Object.assign({},DEF,store.get('s',{}));
 /* güvenli yayın ayarları bir kez uygulanır */
 if((S.safeV||0)<1){S.safeV=1;S.ttsJ=false;S.leg=false;S.hostRound=true;S.filt=true;store.set('s',S)}
@@ -905,7 +906,7 @@ function update(dt){
   const top=teamsByPts(),ld=top.length&&(G.rp[top[0]]||0)>0&&(G.rp[top[0]]||0)>(G.rp[top[1]]||0)?top[0]:null;
   if(ld&&ld!==G.lead&&R.st==='play'){G.lead=ld;G.leadAt=now();cupDirty=true;if(now()-G.leadMsg>9000){G.leadMsg=now();const T=ALL.get(ld);banner(T.ad+' öne geçti!','Tur '+R.n+' devam ediyor','purple',null,T);camBurst('sparkle')}}
   let act=0;const tn=now();for(const p of G.P.values())if(p.cAt&&tn-p.cAt<60000)act++;const lv=act<4?0:act<10?1:act<20?2:3;G.lvl=lv;
-  const bt=96+lv*9+(G.win?14:0);G.bpm+=(bt-G.bpm)*Math.min(1,dt*.8);G.beat+=dt*G.bpm/60;const sb=syBeat();if(sb!=null){const d=sb-G.beat;if(Math.abs(d)>1.5)G.beat=sb;else G.beat+=d*Math.min(1,dt*4)}
+  const bt=(SY.on&&SY.hv&&SY.hbpm)?SY.hbpm:96+lv*9+(G.win?14:0);G.bpm+=(bt-G.bpm)*Math.min(1,dt*.8);G.beat+=dt*G.bpm/60;const sb=syBeat();if(sb!=null){const d=sb-G.beat;if(Math.abs(d)>1.5)G.beat=sb;else G.beat+=d*Math.min(1,dt*4)}
   for(const e of[...G.F.values()])fanUpd(e,dt);
   for(let i=G.fw.length-1;i>=0;i--){const f=G.fw[i];f.t+=dt;if(f.up){f.y+=f.vy*dt;if(f.y<=f.ty){f.up=false;burst(f);G.fw.splice(i,1)}}else{f.x+=f.vx*dt;f.y+=f.vy*dt;f.vy+=60*dt;f.vx*=.985;if(f.t>f.life)G.fw.splice(i,1)}}
   for(const A of[G.hp,G.spk,G.plus,G.fl])for(let i=A.length-1;i>=0;i--){const q=A[i];q.t+=dt;if(q.vx!=null){q.x+=q.vx*dt;q.y+=q.vy*dt;q.vx*=.98}if(q.t>q.life)A.splice(i,1)}
@@ -1290,9 +1291,9 @@ function syBuild(){
   const env=a.createGain();env.gain.value=0;const zv=a.createGain();zv.gain.value=.45;
   mx.connect(bp).connect(pk).connect(lp).connect(env).connect(zv).connect(out);
   const lfo=a.createOscillator(),lg2=a.createGain();lfo.frequency.value=5.6;lg2.gain.value=14;lfo.connect(lg2);lg2.connect(o1.detune);lg2.connect(o2.detune);
-  o1.start();o2.start();lfo.start();SY.n={out,dv,o1,o2,env,zv};
+  o1.start();o2.start();lfo.start();SY.n={out,dv,o1,o2,env,zv,bp,pk,lp,lfo,lg2};
 }
-function syStart(){if(!AC||SY.on)return;if(!SY.n)syBuild();SY.on=true;SY.next=AC.currentTime+.1;SY.step=0;SY.beats=[];SY.mel={pi:0,i:-1,left:0,ord:[0,1,0,2]};clearInterval(SY.timer);SY.timer=setInterval(syTick,25);syVol()}
+function syStart(){if(!AC||SY.on)return;if(!SY.n)syBuild();SY.on=true;SY.next=AC.currentTime+.1;SY.step=0;SY.beats=[];SY.hv=null;SY.hs=0;SY.mel={pi:0,i:-1,left:0,ord:[0,1,0,2]};clearInterval(SY.timer);SY.timer=setInterval(syTick,25);syVol()}
 function syStop(){SY.on=false;clearInterval(SY.timer);SY.beats=[];if(SY.n){SY.n.env.gain.cancelScheduledValues(AC.currentTime);SY.n.env.gain.setTargetAtTime(0,AC.currentTime,.03)}syVol()}
 let ducks=0;
 function syVol(){if(!SY.n)return;const mp=!MU.a.paused&&!!MU.a.getAttribute('src');const v=SY.on?(S.yVol/100)*(mp&&!S.yMix?0:mp?.5:1)*(ducks>0?.35:1):0;SY.n.out.gain.setTargetAtTime(v,AC.currentTime,.08)}
@@ -1315,7 +1316,51 @@ function schedStep(s,t){
   else{const lv=G.lvl;if(st===0||st===4)dum(t,st===0?.95:.8);if(st===2||st===3||st===6)tek(t,.5);if(lv>=1&&st===7)tek(t,.35);if(lv>=2&&(st===1||st===5))tek(t,.22);if(lv>=3&&st===6)dum(t,.45);if(big>=28)tek(t,.42+(big-28)*.1);melStep(t,spb)}
   SY.mode=mode;
 }
-function syTick(){if(!SY.on||!AC)return;if(SY.next<AC.currentTime-.3)SY.next=AC.currentTime+.05;while(SY.next<AC.currentTime+.15){schedStep(SY.step,SY.next);SY.beats.push([SY.next,SY.step/4]);if(SY.beats.length>24)SY.beats.shift();SY.next+=60/G.bpm/4;SY.step++}}
+/* ---------- dahili yöre havaları: telifsiz, oyunun kendi çaldığı ezgiler ---------- */
+const MK={hicaz:[0,1,4,5,7,8,10],huseyni:[0,1.5,3,5,7,8.5,10],ussak:[0,1.5,3,5,7,8,10],kurdi:[0,1,3,5,7,8,10]};
+const INS={
+ klarnet:{t1:'square',t2:'triangle',bp:1100,q:.6,pf:1900,pg:3,lp:3400,vf:5,vd:10,g:.5},
+ kemence:{t1:'sawtooth',t2:'sawtooth',bp:1900,q:1.1,pf:3300,pg:5,lp:6500,vf:6.6,vd:18,g:.36},
+ zurna:{t1:'sawtooth',t2:'square',bp:1500,q:.9,pf:2800,pg:6,lp:5200,vf:5.6,vd:14,g:.42},
+ baglama:{t1:'sawtooth',t2:'square',bp:1300,q:.7,pf:2500,pg:4,lp:3900,vf:4,vd:5,g:.5,pl:true},
+ kemane:{t1:'sawtooth',t2:'triangle',bp:1400,q:1,pf:2600,pg:4,lp:4800,vf:6,vd:16,g:.4}};
+const YH={
+ tr:{ad:'Karşılama',in:'klarnet',mk:'hicaz',root:293.66,rate:300,spb:2,cyc:'D.T.t.DT.',dr:'hi',
+   ph:[[[7,2],[8,2],[9,2],[8,1],[7,2],[6,2],[7,2],[6,2],[5,3]],[[4,2],[5,2],[6,2],[5,1],[4,2],[3,2],[2,2],[1,2],[0,3]],[[7,1],[9,1],[8,2],[7,2],[6,3],[5,2],[6,2],[5,2],[4,3]],[[4,2],[4,2],[5,2],[6,3],[5,2],[4,2],[3,2],[4,3]]],ord:[0,1,0,2,3,1]},
+ kd:{ad:'Horon',in:'kemence',mk:'huseyni',root:440,rate:480,spb:3.5,cyc:'d.t.t..',dr:'ayak',
+   ph:[[[4,1],[5,1],[4,1],[3,1],[2,1],[3,1],[4,1],[4,1],[5,1],[6,1],[5,1],[4,1],[3,1],[2,1]],[[2,1],[3,1],[2,1],[1,1],[0,1],[1,1],[2,1],[3,1],[2,1],[1,1],[2,1],[0,3]],[[7,1],[6,1],[5,1],[6,1],[7,1],[6,1],[5,1],[4,1],[5,1],[4,1],[3,1],[4,3]]],ord:[0,0,1,2,2,1]},
+ eg:{ad:'Zeybek',in:'zurna',mk:'kurdi',root:329.63,rate:150,spb:2,cyc:'D.T.D.Tt.',dr:'davul',
+   ph:[[[4,4],[5,2],[4,2],[3,4],[2,2],[3,4]],[[2,4],[3,2],[2,2],[1,4],[0,6]],[[7,6],[6,2],[5,2],[4,4],[5,4]],[[4,2],[5,2],[6,2],[5,2],[4,4],[3,2],[2,4]]],ord:[0,1,2,3,0,1]},
+ ia:{ad:'Kaşık havası',in:'baglama',mk:'huseyni',root:220,rate:520,spb:4,cyc:'D.KKT.KK',dr:'davul',
+   ph:[[[4,2],[4,1],[5,1],[4,2],[3,2],[2,2],[3,1],[4,1],[3,2],[2,2]],[[1,2],[2,1],[3,1],[2,2],[1,2],[0,2],[1,2],[0,4]],[[5,1],[6,1],[7,2],[6,1],[5,1],[4,2],[5,2],[4,2],[3,4]]],ord:[0,1,2,1]},
+ ak:{ad:'Teke',in:'kemane',mk:'ussak',root:329.63,rate:340,spb:2,cyc:'D.T.D.T.t',dr:'davul',
+   ph:[[[4,2],[5,2],[6,2],[5,3],[4,2],[3,2],[4,2],[2,3]],[[2,1],[3,1],[4,2],[3,2],[2,3],[1,2],[2,2],[1,2],[0,3]],[[7,2],[6,2],[5,2],[6,3],[5,2],[4,2],[3,2],[4,3]]],ord:[0,1,2,1]},
+ dg:{ad:'Bar',in:'zurna',mk:'huseyni',root:440,rate:440,spb:4,cyc:'D..tD.T.',dr:'davul',
+   ph:[[[4,4],[5,2],[4,2],[3,2],[4,2],[3,2],[2,2]],[[2,2],[3,2],[4,4],[3,2],[2,2],[1,4]],[[0,2],[1,2],[2,2],[3,2],[2,4],[1,2],[0,2]]],ord:[0,1,0,2]},
+ gd:{ad:'Halay',in:'zurna',mk:'hicaz',root:392,rate:500,spb:4,cyc:'D.TTD.TT',dr:'davul',
+   ph:[[[7,2],[7,1],[8,1],[7,2],[6,2],[5,2],[6,2],[5,2],[4,2]],[[4,2],[5,1],[6,1],[5,2],[4,2],[3,2],[2,2],[1,2],[2,2]],[[1,2],[2,1],[3,1],[2,2],[1,2],[0,6],[-1,2]]],ord:[0,1,0,2]}};
+function hvFreq(h,deg){const sc=MK[h.mk],o=Math.floor(deg/7),i=((deg%7)+7)%7;return h.root*Math.pow(2,(o*12+sc[i])/12)}
+function hvWant(){if(!S.yHava)return null;const w=musicWant()||(G.act.includes(S.myTeam)?S.myTeam:G.act[0]);return YH[w]?w:null}
+function hvVoice(n,name){const I=INS[name],t=AC.currentTime;n.o1.type=I.t1;n.o2.type=I.t2;n.bp.frequency.setTargetAtTime(I.bp,t,.05);n.bp.Q.value=I.q;n.pk.frequency.setTargetAtTime(I.pf,t,.05);n.pk.gain.value=I.pg;n.lp.frequency.setTargetAtTime(I.lp,t,.05);n.lfo.frequency.value=I.vf;n.lg2.gain.value=I.vd;n.zv.gain.setTargetAtTime(I.g,t,.05)}
+function hvNote(t,h,deg,len,sd){const n=SY.n;if(deg<0||ducks>0){n.env.gain.cancelScheduledValues(t);n.env.gain.setTargetAtTime(0,t,.03);return}
+  const I=INS[h.in],f=hvFreq(h,deg);n.o1.frequency.setTargetAtTime(f,t,.01);n.o2.frequency.setTargetAtTime(f,t,.01);n.env.gain.cancelScheduledValues(t);
+  if(I.pl){n.env.gain.setValueAtTime(1,t);n.env.gain.setTargetAtTime(.18,t+.01,.11+len*sd*.05)}
+  else{n.env.gain.setValueAtTime(.35,t);n.env.gain.linearRampToValueAtTime(1,t+.03);n.env.gain.setTargetAtTime(.82,t+.05,.2)}
+  if(len>=4&&!I.pl){const up=hvFreq(h,deg+1),tt=t+sd*len*.5;n.o1.frequency.setTargetAtTime(up,tt,.006);n.o2.frequency.setTargetAtTime(up,tt,.006);n.o1.frequency.setTargetAtTime(f,tt+sd*.45,.006);n.o2.frequency.setTargetAtTime(f,tt+sd*.45,.006)}}
+function kasik(t,v){const a=AC;for(const dt of[0,.028]){const s=a.createBufferSource();s.buffer=noiseBuf();const f=a.createBiquadFilter();f.type='bandpass';f.frequency.value=2700;f.Q.value=3;const g=a.createGain();g.gain.setValueAtTime(v*(dt?.6:1),t+dt);g.gain.exponentialRampToValueAtTime(.001,t+dt+.03);s.connect(f).connect(g).connect(SY.n.dv);s.start(t+dt,Math.random()*.5,.04);
+  const o=a.createOscillator(),g2=a.createGain();o.type='sine';o.frequency.value=1500;g2.gain.setValueAtTime(v*.25*(dt?.6:1),t+dt);g2.gain.exponentialRampToValueAtTime(.001,t+dt+.025);o.connect(g2).connect(SY.n.dv);o.start(t+dt);o.stop(t+dt+.04)}}
+function dumHi(t,v){const a=AC,o=a.createOscillator(),g=a.createGain();o.type='sine';o.frequency.setValueAtTime(240,t);o.frequency.exponentialRampToValueAtTime(95,t+.1);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v*.9,t+.004);g.gain.exponentialRampToValueAtTime(.001,t+.25);o.connect(g).connect(SY.n.dv);o.start(t);o.stop(t+.28)}
+function hvStep(t){const id=SY.hv,h=YH[id],c=h.cyc,L=c.length,s=SY.hs,ch=c[s%L],lv=G.lvl,sd=SY.sd;
+  const hitD=v=>h.dr==='hi'?dumHi(t,v):h.dr==='ayak'?dum(t,v*.55):dum(t,v);
+  if(ch==='D')hitD(.95);else if(ch==='d')hitD(.6);else if(ch==='T')tek(t,.5);else if(ch==='t')tek(t,.32);else if(ch==='K')kasik(t,.6);else if(ch==='k')kasik(t,.35);
+  else if(lv>=2&&(s%L)%2===1&&Math.floor(s/L)%2===1)(h.dr==='ayak'||id==='ia'?kasik(t,.25):tek(t,.2));
+  const M=SY.hm;if(M.left<=0){let ph=h.ph[h.ord[M.pi]];M.i++;if(M.i>=ph.length){M.i=0;M.pi=(M.pi+1)%h.ord.length;ph=h.ph[h.ord[M.pi]]}const[d,l]=ph[M.i];M.left=l;if(S.yZur)hvNote(t,h,d,l,sd);else hvNote(t,h,-1,l,sd)}M.left--;SY.hs++}
+
+function syTick(){if(!SY.on||!AC)return;if(SY.next<AC.currentTime-.3)SY.next=AC.currentTime+.05;while(SY.next<AC.currentTime+.15){const w=hvWant();
+  if(w){const cur=SY.hv&&YH[SY.hv];if(w!==SY.hv&&(!cur||SY.hs%cur.cyc.length===0)){SY.hv=w;SY.hs=0;SY.hm={pi:0,i:-1,left:0};hvVoice(SY.n,YH[w].in)}
+    const h=YH[SY.hv];SY.sd=60/(h.rate*(1+G.lvl*.04+(G.win?.06:0)));SY.hbpm=60/(SY.sd*h.spb);const b0=SY.hs/h.spb;hvStep(SY.next);SY.beats.push([SY.next,b0]);if(SY.beats.length>24)SY.beats.shift();SY.next+=SY.sd;continue}
+  if(SY.hv){SY.hv=null;hvVoice(SY.n,'zurna');SY.beats=[]}
+  schedStep(SY.step,SY.next);SY.beats.push([SY.next,SY.step/4]);if(SY.beats.length>24)SY.beats.shift();SY.next+=60/G.bpm/4;SY.step++}}
 let trVoice=null;
 function speak(txt){if(!('speechSynthesis' in window))return;try{if(speechSynthesis.pending)return;const u=new SpeechSynthesisUtterance(txt);u.lang='tr-TR';if(!trVoice)trVoice=speechSynthesis.getVoices().find(v=>/^tr/i.test(v.lang))||null;if(trVoice)u.voice=trVoice;u.rate=1.05;u.onstart=()=>duck(true);u.onend=u.onerror=()=>duck(false);speechSynthesis.speak(u)}catch(e){}}
 
@@ -1423,7 +1468,7 @@ function mUI(){
 }
 function renderSongs(){
   const ol=$('#songs');ol.replaceChildren();
-  if(!MU.list.length){const li=document.createElement('li');li.className='emptyS';li.textContent='Henüz şarkı eklemedin. Dahili davul çalıyor.';ol.append(li)}
+  if(!MU.list.length){const li=document.createElement('li');li.className='emptyS';li.textContent='Henüz şarkı eklemedin. Dahili yöre havaları çalıyor.';ol.append(li)}
   MU.list.forEach((it,j)=>{const li=document.createElement('li'),b=document.createElement('button');b.className='sg';b.innerHTML='<span class="pi"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span><span class="st"><b></b><small></small></span>';b.querySelector('b').textContent=it.name;b.querySelector('small').textContent=it.type==='file'?'Tabletten':'Link';b.onclick=()=>mPlay(j);
     const x=document.createElement('button');x.className='del';x.setAttribute('aria-label',it.name+' listeden çıkar');x.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';x.onclick=()=>delItem(it);li.append(b,x);ol.append(li)});
   mUI();
@@ -1752,7 +1797,7 @@ bind('sNames','names');bind('sBub','bub');bind('sFilt','filt');bind('sSeat','sea
 {const el=$('#sSeatMin');el.value=S.seatMin;el.addEventListener('change',()=>{S.seatMin=Math.max(1,Math.round(+el.value||DEF.seatMin));el.value=S.seatMin;save();renderLegend()})}
 for(let i=0;i<6;i++){const el=$('#jt'+i);el.value=S.jTh[i];el.addEventListener('change',()=>{S.jTh[i]=Math.max(1,Math.round(+el.value||DEF.jTh[i]));el.value=S.jTh[i];save();renderLegend()})}
 bind('sLeg','leg',null,renderLegend);bind('sHuc','hucOn',null,renderLegend);bind('sHelp','helpOn');bind('sSon','sonOn');bind('sHostRound','hostRound');bind('sLikeN','likeN',Number);bind('sSound','sound',null,()=>{if(S.sound)ac()});bind('sTtsJ','ttsJ');
-bind('yOn','yOn',null,()=>{if(S.yOn){ac();syStart()}else syStop()});bind('yZur','yZur');bind('yVol','yVol',Number,syVol);bind('yMix','yMix',null,syVol);
+bind('yOn','yOn',null,()=>{if(S.yOn){ac();syStart()}else syStop()});bind('yZur','yZur');bind('yHava','yHava');bind('yVol','yVol',Number,syVol);bind('yMix','yMix',null,syVol);
 $('#yVol').addEventListener('input',e=>{S.yVol=+e.target.value;syVol()});
 bind('mVol','mvol',Number,mVol);$('#mVol').addEventListener('input',e=>{S.mvol=+e.target.value;mVol()});bind('mShuf','mshuf');bind('mAuto','mauto');bind('mSkip','mskip');bind('mSkipN','mskipN',Number);
 $('#lUser').value=S.user;$('#lKey').value=S.key;$('#lUrl').value=S.wsUrl;
@@ -1770,7 +1815,7 @@ renderTeams();renderCust();songsLoad();loadSongs();renderLegend();renderBoard();
 let last=performance.now();
 function frame(ts){const dt=Math.min(.05,Math.max(0,(ts-last)/1000));last=ts;try{update(dt);draw();pupDraw();fmTick();camFxDraw();drawCf(dt);hudTick(dt)}catch(e){console.error(e)}requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
-window.__bys={G,S,ALL,L,PUP,CFX,FM,MR,camBurst,onChat,onLike,onGift,onFollow,onShare,endRound,startRound,setAct,marsPlay,marsStop,songsAdd,songsLoad,kwOf,findTeam,resetGame,giftPts,pendChecks,cmX,sonX,hateful,startRound};
+window.__bys={G,S,ALL,L,PUP,CFX,FM,MR,camBurst,onChat,onLike,onGift,onFollow,onShare,endRound,startRound,setAct,marsPlay,marsStop,songsAdd,songsLoad,kwOf,findTeam,resetGame,giftPts,pendChecks,cmX,sonX,hateful,startRound,SY,YH,hvWant};
 }
 </script>
 </body>
