@@ -3,7 +3,7 @@
 const PEN_COLORS = ['#1e1e24', '#2563eb', '#e11d48', '#16a34a', '#f97316', '#9333ea', '#0891b2', '#ffffff'];
 const HL_COLORS = ['#ffe14d', '#7cf29a', '#ff8fd0', '#7cc7ff', '#ffb86b', '#c4a5ff'];
 const SHAPES = [['line', 'Çizgi'], ['arrow', 'Ok'], ['rect', 'Dikdörtgen'], ['ellipse', 'Daire'], ['triangle', 'Üçgen'], ['star', 'Yıldız'], ['table', 'Tablo']];
-const MIN_S = 0.2, MAX_S = 6;
+const MIN_S = 0.2, MAX_S = 6, PAGE_GAP = 44;
 const CLOSED_SHAPES = ['rect', 'ellipse', 'triangle', 'star'];
 
 const Ed = {
@@ -11,7 +11,7 @@ const Ed = {
   view: { s: 1, x: 0, y: 0 },
   tool: 'pen',
   opts: { pen: { c: '#1e1e24', w: 4, st: 'fountain', presets: [2, 4, 8], pi: 1 }, hl: { c: '#ffe14d', w: 24, presets: [14, 24, 40], pi: 1 }, eraser: { w: 30, mode: 'part', presets: [16, 30, 60], pi: 1 }, shape: { kind: 'rect', w: 3, fill: false, presets: [2, 3, 6], pi: 1 }, text: { s: 26, f: 'sans' } },
-  hist: new Map(),
+  hist: { u: [], r: [] },
   sel: null,
   penSeen: false,
   penBtn: false,
@@ -34,7 +34,6 @@ const Ed = {
     new ResizeObserver(resize).observe(stage);
     live.addEventListener('pointerdown', onDown);
     live.addEventListener('pointermove', onMove);
-    if ('onpointerrawupdate' in window) live.addEventListener('pointerrawupdate', onRaw);
     live.addEventListener('pointerup', onUp);
     live.addEventListener('pointercancel', onUp);
     live.addEventListener('pointerleave', () => { if (hover) { hover = null; renderLive(); } });
@@ -82,27 +81,39 @@ const Ed = {
   /* ---------- görünüm ---------- */
   function topInset() { const b = $('#edBar'); return b ? Math.min(ch * 0.4, b.offsetHeight) : 0; }
   Ed.topInset = topInset;
+  const offY = i => i * (PAGE_H + PAGE_GAP);
+  const docH = () => Ed.nb ? Ed.nb.pages.length * (PAGE_H + PAGE_GAP) - PAGE_GAP : PAGE_H;
+  Ed.offY = offY;
+  function pageAtDocY(dy) { return clamp(Math.floor((dy + PAGE_GAP / 2) / (PAGE_H + PAGE_GAP)), 0, Ed.nb.pages.length - 1); }
+  function pageAtClient(cy) { return pageAtDocY((cy - rect.top - Ed.view.y) / Ed.view.s); }
   function fitWidthView() {
     const s = clamp((cw - 32) / PAGE_W, MIN_S, 1.4);
-    return { s, x: (cw - PAGE_W * s) / 2, y: topInset() + 10 };
+    return { s, x: (cw - PAGE_W * s) / 2, y: topInset() + 10 - offY(Ed.pi) * s };
   }
   function fitWidth() { Ed.view = fitWidthView(); clampView(); requestRender(); renderLive(); updateZoom(); }
   function fitPage() {
     const top = topInset() + 10;
     const s = clamp(Math.min((cw - 32) / PAGE_W, (ch - top - 80) / PAGE_H), MIN_S, MAX_S);
-    Ed.view = { s, x: (cw - PAGE_W * s) / 2, y: Math.max(top, top + (ch - top - 70 - PAGE_H * s) / 2) };
-    requestRender(); renderLive(); updateZoom();
+    Ed.view = { s, x: (cw - PAGE_W * s) / 2, y: Math.max(top, top + (ch - top - 70 - PAGE_H * s) / 2) - offY(Ed.pi) * s };
+    clampView(); requestRender(); renderLive(); updateZoom();
   }
   Ed.fitWidth = fitWidth; Ed.fitPage = fitPage;
   function clampView() {
     const v = Ed.view, m = 40, pw = PAGE_W * v.s, ph = PAGE_H * v.s;
     v.x = pw + 2 * m <= cw ? clamp(v.x, m, cw - pw - m) : clamp(v.x, cw - pw - m, m);
-    const mb = 80, top = topInset() + 8;
-    v.y = ph + top + mb <= ch ? clamp(v.y, top, ch - ph - mb) : clamp(v.y, ch - ph - mb, top);
+    const mb = 80, top = topInset() + 8, dh = docH() * v.s;
+    v.y = dh + top + mb <= ch ? clamp(v.y, top, ch - dh - mb) : clamp(v.y, ch - dh - mb, top);
+  }
+  /* kaydırınca ekranın ortasındaki sayfa "geçerli sayfa" olur */
+  function syncCurrentPage() {
+    if (!Ed.nb || act) return;
+    const i = pageAtDocY((ch / 2 - Ed.view.y) / Ed.view.s);
+    if (i !== Ed.pi) { Ed.sel = null; $('#selBar').classList.add('hidden'); Ed.pi = i; Ed.nb.lastPage = i; updatePageInfo(); renderLive(); }
   }
   function updateZoom() { $('#zoomPill').textContent = Math.round(Ed.view.s * 100) + '%'; }
-  const toPage = (cx, cy) => [(cx - rect.left - Ed.view.x) / Ed.view.s, (cy - rect.top - Ed.view.y) / Ed.view.s];
-  const toScreen = (x, y) => [x * Ed.view.s + Ed.view.x, y * Ed.view.s + Ed.view.y];
+  const toPage = (cx, cy) => [(cx - rect.left - Ed.view.x) / Ed.view.s, (cy - rect.top - Ed.view.y) / Ed.view.s - offY(Ed.pi)];
+  const toScreen = (x, y) => [x * Ed.view.s + Ed.view.x, (y + offY(Ed.pi)) * Ed.view.s + Ed.view.y];
+  const docToScreen = (x, y) => [x * Ed.view.s + Ed.view.x, y * Ed.view.s + Ed.view.y];
 
   /* ---------- çizim ---------- */
   function requestRender() { if (!rafB) rafB = requestAnimationFrame(() => { rafB = 0; renderBase(); }); }
@@ -114,20 +125,24 @@ const Ed = {
     cb.fillStyle = stageBg;
     cb.fillRect(0, 0, base.width, base.height);
     if (!Ed.nb || !Ed.page()) return;
-    const v = Ed.view, pg = Ed.page();
-    cb.setTransform(dpr, 0, 0, dpr, 0, 0);
-    cb.save();
-    cb.shadowColor = 'rgba(20,22,40,.18)'; cb.shadowBlur = 18; cb.shadowOffsetY = 4;
-    cb.fillStyle = '#fff';
-    cb.fillRect(v.x, v.y, PAGE_W * v.s, PAGE_H * v.s);
-    cb.restore();
-    cb.setTransform(dpr * v.s, 0, 0, dpr * v.s, dpr * v.x, dpr * v.y);
-    cb.save();
-    cb.beginPath(); cb.rect(0, 0, PAGE_W, PAGE_H); cb.clip();
-    drawPageBg(cb, pg);
+    const v = Ed.view, pages = Ed.nb.pages;
     const hidden = act && (act.kind === 'move' || act.kind === 'scale' || act.kind === 'rotate') && Ed.sel ? Ed.sel.ids : null;
-    drawItems(cb, pg.items, hidden);
-    cb.restore();
+    for (let i = 0; i < pages.length; i++) {
+      const top = v.y + offY(i) * v.s, hgt = PAGE_H * v.s;
+      if (top > ch + 4 || top + hgt < -4) continue;
+      cb.setTransform(dpr, 0, 0, dpr, 0, 0);
+      cb.save();
+      cb.shadowColor = 'rgba(20,22,40,.16)'; cb.shadowBlur = 16; cb.shadowOffsetY = 3;
+      cb.fillStyle = '#fff';
+      cb.fillRect(v.x, top, PAGE_W * v.s, hgt);
+      cb.restore();
+      cb.setTransform(dpr * v.s, 0, 0, dpr * v.s, dpr * v.x, dpr * top);
+      cb.save();
+      cb.beginPath(); cb.rect(0, 0, PAGE_W, PAGE_H); cb.clip();
+      drawPageBg(cb, pages[i]);
+      drawItems(cb, pages[i].items, i === Ed.pi ? hidden : null);
+      cb.restore();
+    }
   }
   function beginGesture() {
     if (rafB) { cancelAnimationFrame(rafB); rafB = 0; renderBase(); }
@@ -141,20 +156,27 @@ const Ed = {
       rafB = 0;
       if (!snap) { renderBase(); return; }
       const v = Ed.view, r = v.s / snapView.s;
+      // kaydırmada (ölçek aynı) tam çizim: alttaki sayfalar boş görünmesin
+      // yakınlaştırmada görüntü çok değişince yeniden çizip anlık görüntüyü tazele
+      if (Math.abs(r - 1) < 0.002 || r < 0.8 || r > 1.4) {
+        renderBase();
+        if (Math.abs(r - 1) >= 0.002) { snap.getContext('2d').drawImage(base, 0, 0); snapView = { ...v }; }
+        renderLive(); return;
+      }
       cb.setTransform(1, 0, 0, 1, 0, 0);
       cb.fillStyle = stageBg; cb.fillRect(0, 0, base.width, base.height);
       cb.drawImage(snap, (v.x - snapView.x * r) * dpr, (v.y - snapView.y * r) * dpr, snap.width * r, snap.height * r);
       renderLive();
     });
   }
-  function endGesture() { snap = null; requestRender(); renderLive(); updateZoom(); }
+  function endGesture() { snap = null; syncCurrentPage(); requestRender(); renderLive(); updateZoom(); }
 
   function renderLive() {
     cl.setTransform(1, 0, 0, 1, 0, 0);
     cl.clearRect(0, 0, live.width, live.height);
     if (!Ed.nb || !Ed.page()) return;
     const v = Ed.view;
-    cl.setTransform(dpr * v.s, 0, 0, dpr * v.s, dpr * v.x, dpr * v.y);
+    cl.setTransform(dpr * v.s, 0, 0, dpr * v.s, dpr * v.x, dpr * (v.y + offY(Ed.pi) * v.s));
     cl._dark = Ed.page().paper === 'dark';
     if (act && act.kind === 'draw') drawStroke(cl, act.pred ? { ...act.stroke, p: act.stroke.p.concat(act.pred) } : act.stroke, true);
     if (act && act.kind === 'shape' && act.prevMany) for (const ps of act.prevMany) drawStroke(cl, ps, true);
@@ -225,7 +247,7 @@ const Ed = {
           if (a.g !== b.g) continue;
           const life = b.end ? 1 - (now - b.end) / 700 : 1;
           if (life <= 0) continue;
-          const [ax, ay] = toScreen(a.x, a.y), [bx, by] = toScreen(b.x, b.y);
+          const [ax, ay] = docToScreen(a.x, a.y), [bx, by] = docToScreen(b.x, b.y);
           cl.globalAlpha = Math.min(1, life);
           cl.beginPath(); cl.moveTo(ax, ay); cl.lineTo(bx, by); cl.stroke();
         }
@@ -236,31 +258,50 @@ const Ed = {
   function placeSelBar(b) {
     const bar = $('#selBar');
     bar.classList.remove('hidden');
-    const v = Ed.view, pad = 8;
+    const v = Ed.view, pad = 8, oy = v.y + offY(Ed.pi) * v.s;
     const bw = bar.offsetWidth || 330, bh = bar.offsetHeight || 42;
     let x = b.x * v.s + v.x + (b.w * v.s) / 2 - bw / 2;
-    let y = b.y * v.s + v.y - pad - bh - 50;
-    if (y < topInset() + 6) y = (b.y + b.h) * v.s + v.y + pad + 16;
+    let y = b.y * v.s + oy - pad - bh - 50;
+    if (y < topInset() + 6) y = (b.y + b.h) * v.s + oy + pad + 16;
     if (y > ch - bh - 70) y = Math.max(8, ch - bh - 70);
     x = clamp(x, 8, Math.max(8, cw - bw - 8));
     bar.style.left = x + 'px'; bar.style.top = y + 'px';
   }
 
   /* ---------- geçmiş ---------- */
-  function H() { const id = Ed.page().id; let x = Ed.hist.get(id); if (!x) { x = { u: [], r: [] }; Ed.hist.set(id, x); } return x; }
-  function pushUndo(items) { const x = H(); x.u.push(items || Ed.page().items); if (x.u.length > 100) x.u.shift(); x.r.length = 0; }
+  function pageIdx(id) { return Ed.nb.pages.findIndex(p => p.id === id); }
+  function pushUndo(items) { const x = Ed.hist; x.u.push({ pid: Ed.page().id, items: items || Ed.page().items }); if (x.u.length > 150) x.u.shift(); x.r.length = 0; }
+  function focusPageIdx(i) {
+    if (i === Ed.pi) return;
+    Ed.pi = i; Ed.nb.lastPage = i; updatePageInfo();
+    const v = Ed.view, top = v.y + offY(i) * v.s;
+    if (top > ch - 120 || top + PAGE_H * v.s < topInset() + 60) { v.y = topInset() + 10 - offY(i) * v.s; clampView(); }
+  }
   function commit(items) { pushUndo(); Ed.page().items = items; changed(); }
   Ed.commit = commit;
   function changed() { requestRender(); renderLive(); updateUndo(); Ed.onChange && Ed.onChange(); }
-  function undo() { const x = H(); if (!x.u.length) return false; x.r.push(Ed.page().items); Ed.page().items = x.u.pop(); clearSel(true); changed(); return true; }
-  function redo() { const x = H(); if (!x.r.length) return; x.u.push(Ed.page().items); Ed.page().items = x.r.pop(); clearSel(true); changed(); }
+  function histStep(from, to) {
+    while (from.length) {
+      const e = from.pop(), i = pageIdx(e.pid);
+      if (i < 0) continue;
+      const pg = Ed.nb.pages[i];
+      to.push({ pid: e.pid, items: pg.items });
+      pg.items = e.items;
+      clearSel(true); focusPageIdx(i); changed();
+      return true;
+    }
+    updateUndo();
+    return false;
+  }
+  function undo() { return histStep(Ed.hist.u, Ed.hist.r); }
+  function redo() { return histStep(Ed.hist.r, Ed.hist.u); }
   Ed.undo = undo; Ed.redo = redo;
-  function updateUndo() { if (!Ed.nb) return; const x = H(); $('#btnUndo').disabled = !x.u.length; $('#btnRedo').disabled = !x.r.length; }
+  function updateUndo() { if (!Ed.nb) return; const x = Ed.hist; $('#btnUndo').disabled = !x.u.length; $('#btnRedo').disabled = !x.r.length; }
 
   /* ---------- açma, sayfalar ---------- */
   Ed.open = function (nb) {
     Ed.nb = nb; Ed.pi = clamp(nb.lastPage || 0, 0, nb.pages.length - 1);
-    Ed.hist = new Map(); Ed.sel = null; act = null; ptrs.clear();
+    Ed.hist = { u: [], r: [] }; Ed.sel = null; act = null; ptrs.clear();
     $('#edTitle').textContent = nb.title;
     if (cw > 1) fitWidth();
     updatePageInfo(); updateUndo(); updatePenPill();
@@ -269,14 +310,17 @@ const Ed = {
   Ed.close = function () { Ed.nb = null; Ed.sel = null; act = null; };
   Ed.reload = function (nb) { // senkrondan gelen yeni sürüm
     const keep = { ...Ed.view }, pi = Ed.pi;
-    Ed.nb = nb; Ed.pi = clamp(pi, 0, nb.pages.length - 1); Ed.hist = new Map(); Ed.sel = null;
+    Ed.nb = nb; Ed.pi = clamp(pi, 0, nb.pages.length - 1); Ed.hist = { u: [], r: [] }; Ed.sel = null;
     Ed.view = keep; $('#edTitle').textContent = nb.title; updatePageInfo(); updateUndo(); requestRender(); renderLive();
   };
   function goPage(i, force) {
     if (!Ed.nb || i < 0 || i >= Ed.nb.pages.length || (i === Ed.pi && !force)) return;
     Ed.sel = null; $('#selBar').classList.add('hidden');
     Ed.pi = i; Ed.nb.lastPage = i;
-    fitWidth(); updatePageInfo(); updateUndo();
+    const v = Ed.view;
+    if (!v.s || v.s < MIN_S) fitWidth();
+    else { v.y = topInset() + 10 - offY(i) * v.s; clampView(); requestRender(); renderLive(); }
+    updatePageInfo(); updateUndo();
   }
   Ed.goPage = goPage;
   function newPage(from) { return { id: uid(), bg: from ? from.bg : 'lined', paper: from ? from.paper : 'white', items: [] }; }
@@ -294,6 +338,7 @@ const Ed = {
     closeSizePop();
     if (!refresh && t === Ed.tool && SIZE_RANGE[t] && $('#toolOpts .size-val')) { openSizePop(t, $('#toolOpts .size-val')); return; }
     if (t !== 'lasso') clearSel(true);
+    if (t !== Ed.tool && Ed.tool !== 'eraser') Ed.prevTool = Ed.tool;
     Ed.tool = t;
     $$('#tools .tool').forEach(b => b.classList.toggle('active', b.dataset.tool === t));
     const col = t === 'hl' ? Ed.opts.hl.c : (t === 'pen' || t === 'shape' || t === 'text') ? Ed.opts.pen.c : null;
@@ -393,7 +438,9 @@ const Ed = {
       box.append(sizeCtl('hl', o.hl.c), swatches(HL_COLORS, o.hl.c, (c, live) => { o.hl.c = c; if (!live) { saveToolOpts(); setTool('hl', true); } }));
     } else if (t === 'eraser') {
       box.append(seg([['part', 'Parça sil'], ['stroke', 'Tüm çizgi']], o.eraser.mode, m => { o.eraser.mode = m; saveToolOpts(); buildOpts(); }),
-        sizeCtl('eraser'));
+        sizeCtl('eraser'),
+        h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!o.eraser.hlOnly, onchange: e => { o.eraser.hlOnly = e.target.checked; saveToolOpts(); } }), 'Sadece fosforlu'),
+        h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: !!o.eraser.autoBack, onchange: e => { o.eraser.autoBack = e.target.checked; saveToolOpts(); } }), 'Silince kaleme dön'));
     } else if (t === 'shape') {
       box.append(seg(SHAPES.map(([k, n]) => [k, n, k]), o.shape.kind, k => { o.shape.kind = k; saveToolOpts(); buildOpts(); }),
         seg([['0', 'Dolgusuz'], ['1', 'Dolgulu']], o.shape.fill ? '1' : '0', v => { o.shape.fill = v === '1'; saveToolOpts(); buildOpts(); }),
@@ -502,7 +549,7 @@ const Ed = {
     // seçim varken başka araçla: seçimin içine dokunmak taşır
     if (Ed.sel && tool !== 'lasso') {
       const [x, y] = toPage(e.clientX, e.clientY);
-      const a = selHandleAct(x, y, P);
+      const a = pageAtClient(e.clientY) === Ed.pi || Math.abs(y - PAGE_H / 2) < PAGE_H ? selHandleAct(x, y, P) : null;
       if (a) { act = a; requestRender(); return; }
       clearSel(true);
     }
@@ -539,6 +586,8 @@ const Ed = {
     return null;
   }
   function startTool(tool, e, P) {
+    const tp = pageAtClient(e.clientY);
+    if (tp !== Ed.pi) { clearSel(true); Ed.pi = tp; Ed.nb.lastPage = tp; updatePageInfo(); }
     const [x, y] = toPage(e.clientX, e.clientY);
     const pg = Ed.page();
     if (tool === 'pen' || tool === 'hl') {
@@ -564,7 +613,7 @@ const Ed = {
       act = { kind: 'tap', id: P.id, ptype: P.type, x, y };
     } else if (tool === 'laser') {
       act = { kind: 'laser', id: P.id, ptype: P.type, g: uid() };
-      Ed.laser.push({ x, y, g: act.g, t: performance.now() });
+      Ed.laser.push({ x, y: y + offY(Ed.pi), g: act.g, t: performance.now() });
       laserLoop();
     }
   }
@@ -590,7 +639,7 @@ const Ed = {
     }
     act.lastPr = pr; act.lastT = now; act.lastCX = ce.clientX; act.lastCY = ce.clientY;
     let x = rx, y = ry;
-    const k = STAB[clamp(Settings.v.stab | 0, 0, 3)];
+    const k = act.ptype === 'pen' ? 1 : STAB[clamp(Settings.v.stab | 0, 0, 3)];
     if (k < 1 && act.fx != null) { x = act.fx + (rx - act.fx) * k; y = act.fy + (ry - act.fy) * k; }
     act.fx = x; act.fy = y; act.rawX = rx; act.rawY = ry;
     const p = act.stroke.p, n = p.length;
@@ -615,7 +664,7 @@ const Ed = {
       let res = recognizeShape(a.stroke.p);
       if (res && a.tool === 'hl') { const q = a.stroke.p; res = densify([[q[0], q[1]], [q[q.length - 3], q[q.length - 2]]]); }
       if (res) { a.stroke.p = res; a.stroke.np = true; a.snapped = true; a.pred = null; renderLive(); try { navigator.vibrate && navigator.vibrate(12); } catch (_) { } }
-    }, 600);
+    }, 750);
   }
   function eraseAt(x, y) {
     const pg = Ed.page(), r = act.r;
@@ -625,8 +674,9 @@ const Ed = {
     for (let k = 1; k <= steps; k++) {
       const ex = lx + (x - lx) * k / steps, ey = ly + (y - ly) * k / steps;
       const out = [];
+      const hlOnly = Ed.opts.eraser.hlOnly;
       for (const it of items) {
-        if (it.t !== 's') { out.push(it); continue; }
+        if (it.t !== 's' || (hlOnly && it.tool !== 'hl')) { out.push(it); continue; }
         if (Ed.opts.eraser.mode === 'stroke') { if (strokeHit(it, ex, ey, r)) { changed = true; continue; } out.push(it); }
         else { const parts = eraseFromStroke(it, ex, ey, r); if (parts === null) out.push(it); else { changed = true; out.push(...parts); } }
       }
@@ -650,8 +700,6 @@ const Ed = {
     P.x = e.clientX; P.y = e.clientY;
     if (!act) return;
     const k = act.kind;
-    // ham olaylar geliyorsa çizim/silme orada işlendi (daha düşük gecikme)
-    if (act.raw && (k === 'draw' || k === 'erase') && e.pointerId === act.id) return;
     if (k === 'pan') {
       if (e.pointerId !== act.id) return;
       Ed.view.x += P.x - act.lx; Ed.view.y += P.y - act.ly; act.lx = P.x; act.ly = P.y;
@@ -675,7 +723,6 @@ const Ed = {
       if (act.ptype === 'pen' && !act.byButton && (penButton(e) || eraserEnd(e)) && buttonTool() === 'eraser') { switchToButtonTool(); return; }
       const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
       if (evs.length) for (const ce of evs) pushPt(ce); else pushPt(e);
-      predict(e);
       if (Settings.v.holdShape && Math.hypot(P.x - act.anchor[0], P.y - act.anchor[1]) > 5) { act.anchor = [P.x, P.y]; armHold(); }
       requestLive();
     } else if (k === 'erase') {
@@ -701,7 +748,7 @@ const Ed = {
       if (Ed.opts.shape.fill && CLOSED_SHAPES.includes(Ed.opts.shape.kind)) act.prev.fc = Ed.opts.pen.c + '38';
       requestLive();
     } else if (k === 'laser') {
-      Ed.laser.push({ x, y, g: act.g, t: performance.now() });
+      Ed.laser.push({ x, y: y + offY(Ed.pi), g: act.g, t: performance.now() });
     } else if (k === 'tap') {
       if (Math.hypot(P.x - P.sx, P.y - P.sy) > 10) act.moved = true;
     }
@@ -732,13 +779,15 @@ const Ed = {
       clearTimeout(a.holdT);
       const s = a.stroke;
       if (!a.snapped && a.rawX != null && s.p.length >= 3) {
-        const n = s.p.length;
-        if (Math.hypot(a.rawX - s.p[n - 3], a.rawY - s.p[n - 2]) > 0.5) s.p.push(r2(a.rawX), r2(a.rawY), Math.round((a.lastPr || 0.5) * 70) / 100);
+        const n = s.p.length, lx = s.p[n - 3], ly = s.p[n - 2], pr = s.p[n - 1];
+        const d = Math.hypot(a.rawX - lx, a.rawY - ly);
+        if (d > 0.5) { const k = Math.min(6, Math.ceil(d / 2)); for (let j = 1; j <= k; j++) s.p.push(r2(lx + (a.rawX - lx) * j / k), r2(ly + (a.rawY - ly) * j / k), pr); }
       }
       a.pred = null;
       if (s.p.length >= 3) commit([...Ed.page().items, s]); else renderLive();
     } else if (k === 'erase') {
       if (a.changed) { pushUndo(a.before); changed(); } else renderLive();
+      if (Ed.opts.eraser.autoBack && !a.byButton && Ed.tool === 'eraser' && Ed.prevTool && Ed.prevTool !== 'eraser') setTool(Ed.prevTool, true);
     } else if (k === 'lasso') {
       finishLasso(a.poly);
     } else if (k === 'move') {
@@ -768,22 +817,6 @@ const Ed = {
       for (const l of Ed.laser) if (l.g === a.g) l.end = now;
     }
   }
-  /* pointerrawupdate: ekran yenilemesini beklemeden gelen kalem noktaları (daha akıcı mürekkep) */
-  function onRaw(e) {
-    if (!act || e.pointerId !== act.id || (act.kind !== 'draw' && act.kind !== 'erase')) return;
-    const P = ptrs.get(e.pointerId);
-    if (!P) return;
-    act.raw = true;
-    P.x = e.clientX; P.y = e.clientY;
-    if (act.kind === 'erase') { const [x, y] = toPage(e.clientX, e.clientY); act.cur = [x, y]; eraseAt(x, y); requestLive(); return; }
-    if (act.snapped) return;
-    if (act.ptype === 'pen' && !act.byButton && (penButton(e) || eraserEnd(e)) && buttonTool() === 'eraser') { switchToButtonTool(); return; }
-    const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
-    if (evs.length) for (const ce of evs) pushPt(ce); else pushPt(e);
-    act.pred = null;
-    if (Settings.v.holdShape && Math.hypot(P.x - act.anchor[0], P.y - act.anchor[1]) > 5) { act.anchor = [P.x, P.y]; armHold(); }
-    requestLive();
-  }
   function onWheel(e) {
     if (!Ed.nb) return;
     e.preventDefault();
@@ -795,7 +828,7 @@ const Ed = {
       const px = (cx - v.x) / v.s, py = (cy - v.y) / v.s;
       v.s = s; v.x = cx - px * s; v.y = cy - py * s; updateZoom();
     } else { v.x -= e.deltaX; v.y -= e.deltaY; }
-    clampView(); requestRender(); renderLive();
+    clampView(); syncCurrentPage(); requestRender(); renderLive();
   }
   function onKey(e) {
     if (!Ed.nb || !$('#editor').classList.contains('active')) return;
@@ -860,6 +893,26 @@ const Ed = {
     else if (a === 'copy') { Ed.clip = JSON.parse(JSON.stringify(selItems())); toast('Kopyalandı'); buildOpts(); }
     else if (a === 'cut') { Ed.clip = JSON.parse(JSON.stringify(selItems())); const ids = Ed.sel.ids; clearSel(true); commit(Ed.page().items.filter(it => !ids.has(it.id))); toast('Kesildi — Kement aracından yapıştırabilirsin'); buildOpts(); }
     else if (a === 'ocr') { selToText(); }
+    else if (a === 'img') { selToImage(); }
+  }
+  async function selToImage() {
+    const items = selItems(), b = unionBox(items), pg = Ed.page(), m = 16;
+    const sc = clamp(1600 / Math.max(b.w, b.h), 1, 4);
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round((b.w + m * 2) * sc)); c.height = Math.max(1, Math.round((b.h + m * 2) * sc));
+    await ensureImages(items);
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    g.setTransform(sc, 0, 0, sc, (m - b.x) * sc, (m - b.y) * sc);
+    g._dark = pg.paper === 'dark';
+    drawItems(g, items);
+    const blob = await canvasBlob(c, 'image/png');
+    const name = 'secim-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.png';
+    menuDlg('Seçimi resim olarak', [
+      { label: 'Paylaş', icon: 'share', onClick: () => shareFile(blob, name) },
+      { label: 'Kaydet', icon: 'download', onClick: () => saveFile(blob, name) },
+      { label: 'Sayfaya resim olarak ekle', icon: 'image', onClick: async () => Ed.insertImageSrc(c.toDataURL('image/png'), Math.min(600, b.w)) },
+    ]);
   }
   function selectAll(onlyStrokes) {
     const items = Ed.page().items.filter(it => !onlyStrokes || (it.t === 's' && it.tool !== 'hl' && !(it.np && !it.st)));
@@ -966,7 +1019,7 @@ const Ed = {
   }
 
   /* ---------- ekleme (resim, AI yanıtı) ---------- */
-  function viewCenter() { return [(cw / 2 - Ed.view.x) / Ed.view.s, (ch / 2 - Ed.view.y) / Ed.view.s]; }
+  function viewCenter() { return [(cw / 2 - Ed.view.x) / Ed.view.s, clamp((ch / 2 - Ed.view.y) / Ed.view.s - offY(Ed.pi), 40, PAGE_H - 40)]; }
   Ed.insertText = function (text) {
     const [cx, cy] = viewCenter();
     const items = Ed.page().items, ub = items.length ? unionBox(items) : null;
@@ -980,7 +1033,7 @@ const Ed = {
     scrollIntoView(bboxOf(it));
   };
   function scrollIntoView(b) {
-    const v = Ed.view, top = b.y * v.s + v.y, bot = (b.y + b.h) * v.s + v.y;
+    const v = Ed.view, oy = v.y + offY(Ed.pi) * v.s, top = b.y * v.s + oy, bot = (b.y + b.h) * v.s + oy;
     if (top < 60 || bot > ch - 80) { v.y += (ch / 2) - (top + bot) / 2; clampView(); requestRender(); renderLive(); }
   }
   Ed.addSticky = function () {

@@ -345,3 +345,10 @@ body.present .present-exit{display:flex}
 body.present .page-nav{opacity:.55}
 .pbar{height:8px;border-radius:5px;background:var(--panel-2);overflow:hidden;margin-top:12px}
 .pbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent-2));transition:width .2s}
+
+.pg-thumb{position:relative}
+.pg-bm{position:absolute;right:6px;top:4px;color:#e5484d}
+.pg-bm svg{width:20px;height:20px;fill:#e5484d}
+.pg-tools button.on{color:#e5484d}
+.lib-filter{overflow-x:auto;max-width:100%;scrollbar-width:none}
+.lib-filter::-webkit-scrollbar{display:none}

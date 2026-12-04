@@ -545,7 +545,7 @@ function recognizeShape(flat) {
   if (pts.length < 4) return null;
   let L = 0;
   for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
-  if (L < 25) return null;
+  if (L < 40) return null;
   const [sx, sy] = pts[0], [ex, ey] = pts[pts.length - 1];
   const dEnd = Math.hypot(ex - sx, ey - sy);
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -573,9 +573,7 @@ function recognizeShape(flat) {
     if (eErr < 0.16) return shapePoints('ellipse', x0, y0, x1, y1);
     return null;
   }
-  const poly = rdp(pts, diag * 0.06);
-  if (poly.length <= 5) return densify(poly);
-  return null;
+  return null;  // açık el yazısı çizgileri asla şekle çevrilmez
 }
 
 /* ---------- dışa aktarma ---------- */

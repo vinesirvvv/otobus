@@ -5,7 +5,7 @@ const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const PAGE_W = 1000, PAGE_H = 1414;
-const APP_VERSION = '3.1';
+const APP_VERSION = '4.0';
 
 function h(tag, attrs, ...kids) {
   const el = document.createElement(tag);
@@ -99,6 +99,9 @@ const ICONS = {
   'present': '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8"/><circle cx="12" cy="10" r="1.6" fill="currentColor"/>',
   'smile': '<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 007 0"/><circle cx="9" cy="10" r="1" fill="currentColor"/><circle cx="15" cy="10" r="1" fill="currentColor"/>',
   'timer': '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V10M9.5 2.5h5M18.5 6.5l1.5-1.5"/>',
+  'folder': '<path d="M3.5 7.5A2 2 0 015.5 5.5h4l2 2h7a2 2 0 012 2v8a2 2 0 01-2 2h-13a2 2 0 01-2-2z"/>',
+  'bookmark': '<path d="M6.5 3.5h11v17l-5.5-4-5.5 4z"/>',
+  'camera2': '<rect x="3" y="6" width="18" height="13" rx="2.5"/><circle cx="12" cy="12.5" r="3.5"/><path d="M8.5 6l1.5-2.5h4L15.5 6"/>',
   'key': '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/>',
 };
 function icon(name) {
@@ -116,8 +119,8 @@ const DEFAULT_SETTINGS = {
   penButton: 'eraser',   // eraser | lasso | hl | none  (kalem yan tuşu)
   fingerAction: 'pan',
   pressure: 'mid',       // high | mid | low | off   // kalem modunda tek parmak: pan | erase
-  stab: 1,               // titreme düzeltme 0-3
-  lowLatency: true,
+  stab: 0,               // titreme düzeltme 0-3 (sadece parmak/fare)
+  lowLatency: false,
   dark: false,
   theme: 'light',        // light | dark | system
   accent: 'mor',
@@ -186,7 +189,7 @@ const DB = {
 function metaOf(nb) {
   return {
     id: nb.id, title: nb.title, color: nb.color, createdAt: nb.createdAt, updatedAt: nb.updatedAt,
-    deleted: !!nb.deleted, thumb: nb.thumb || '', pages: Array.isArray(nb.pages) ? nb.pages.length : (nb.pages | 0), fav: !!nb.fav, emoji: nb.emoji || '',
+    deleted: !!nb.deleted, thumb: nb.thumb || '', pages: Array.isArray(nb.pages) ? nb.pages.length : (nb.pages | 0), fav: !!nb.fav, emoji: nb.emoji || '', folder: nb.folder || '',
     text: Array.isArray(nb.pages) ? nb.pages.map(p => (p.items || []).filter(i => i.t === 'x').map(i => i.v).join(' ')).join(' ').slice(0, 6000) : (nb.text || ''),
   };
 }

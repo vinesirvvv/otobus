@@ -13,6 +13,7 @@ const App = {
 
   async init() {
     Settings.load();
+    if ((Settings.v.cfgVer | 0) < 4) { Settings.v.lowLatency = false; Settings.v.stab = 0; Settings.v.cfgVer = 4; Settings.save(); }
     if (Settings.v.dark && Settings.v.theme === 'light' && !Settings.v.themeMigrated) Settings.v.theme = 'dark';
     Settings.v.themeMigrated = true;
     this.applyTheme();
@@ -52,7 +53,7 @@ const App = {
       Sync.run().then(r => r && toast(`Senkron tamam ✓ (${r.up} gönderildi, ${r.down} alındı)`)).catch(e => toast(e.message, 4000));
     };
     $('#search').addEventListener('input', () => this.renderGrid());
-    $$('#libFilter button').forEach(b => b.onclick = () => { this.filter = b.dataset.f; $$('#libFilter button').forEach(x => x.classList.toggle('active', x === b)); this.renderGrid(); });
+
     $('#btnSort').onclick = () => menuDlg('Sırala', [
       { label: 'Son düzenlenen', icon: Settings.v.libSort === 'updated' ? 'check' : 'sort', onClick: () => this.setSort('updated') },
       { label: 'Ada göre (A-Z)', icon: Settings.v.libSort === 'title' ? 'check' : 'sort', onClick: () => this.setSort('title') },
@@ -94,6 +95,22 @@ const App = {
   },
   filter: 'all',
   setSort(k) { Settings.v.libSort = k; Settings.save(); this.renderGrid(); },
+  folders() { return [...new Set(this.metas.map(m => m.folder).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'tr')); },
+  renderFilters() {
+    const box = $('#libFilter'); box.innerHTML = '';
+    const fs = this.folders();
+    if (this.filter.startsWith('f:') && !fs.includes(this.filter.slice(2))) this.filter = 'all';
+    const chip = (f, label, ic) => h('button', { class: this.filter === f ? 'active' : '', onclick: () => { this.filter = f; this.renderGrid(); } }, ic ? h('span', { html: icon(ic) }) : null, label);
+    box.append(chip('all', 'Tümü'), chip('fav', 'Favoriler', 'star'), ...fs.map(f => chip('f:' + f, f, 'folder')));
+  },
+  moveToFolderDlg(m) {
+    const fs = this.folders();
+    menuDlg('Klasöre taşı', [
+      { label: 'Yeni klasör…', icon: 'plus', onClick: async () => { const n = await promptDlg('Klasör adı', '', 'ör. Okul, Kişisel'); if (n) this.updateNb(m.id, nb => { nb.folder = n; }, true); } },
+      ...fs.filter(f => f !== m.folder).map(f => ({ label: f, icon: 'folder', onClick: () => this.updateNb(m.id, nb => { nb.folder = f; }, true) })),
+      m.folder ? { label: 'Klasörden çıkar', icon: 'close', onClick: () => this.updateNb(m.id, nb => { nb.folder = ''; }, true) } : null,
+    ]);
+  },
   updateGreet() {
     const hr = new Date().getHours();
     const g = hr >= 5 && hr < 12 ? 'Günaydın ☀️' : hr < 17 ? 'İyi günler 👋' : hr < 22 ? 'İyi akşamlar 🌆' : 'İyi geceler 🌙';
@@ -103,6 +120,8 @@ const App = {
     const q = $('#search').value.trim().toLocaleLowerCase('tr');
     let list = this.metas.filter(m => !q || (m.title || '').toLocaleLowerCase('tr').includes(q) || (m.text || '').toLocaleLowerCase('tr').includes(q));
     if (this.filter === 'fav') list = list.filter(m => m.fav);
+    else if (this.filter.startsWith('f:')) list = list.filter(m => m.folder === this.filter.slice(2));
+    this.renderFilters();
     const so = Settings.v.libSort;
     list.sort(so === 'title' ? (a, b) => (a.title || '').localeCompare(b.title || '', 'tr') : so === 'created' ? (a, b) => (b.createdAt || 0) - (a.createdAt || 0) : (a, b) => (b.fav - a.fav) || (b.updatedAt - a.updatedAt));
     const grid = $('#nbGrid'); grid.innerHTML = '';
@@ -111,11 +130,11 @@ const App = {
     $('#btnView').innerHTML = icon(isList ? 'grid' : 'list');
     $('#emptyLib').classList.toggle('hidden', this.metas.length > 0);
     $('#libCount').textContent = this.metas.length ? `${this.metas.length} defter` + (q || this.filter === 'fav' ? ` • ${list.length} gösteriliyor` : '') : '';
-    if (this.metas.length && !q && this.filter !== 'fav') {
+    if (this.metas.length && !q && this.filter === 'all') {
       grid.append(h('div', { class: 'nb-card nb-new', onclick: () => this.newNotebookDlg() },
         h('div', { class: 'nb-cover' }, h('span', { html: icon('plus') }), 'Yeni defter'), h('div', { class: 'nb-meta' }, h('div', null, h('div', { class: 'nb-title' }, ' ')))));
     }
-    if (!list.length && this.metas.length) grid.append(h('p', { class: 'note', style: { gridColumn: '1/-1' } }, this.filter === 'fav' ? 'Henüz favori defterin yok. Bir defterin yıldızına dokun ⭐' : 'Sonuç bulunamadı.'));
+    if (!list.length && this.metas.length) grid.append(h('p', { class: 'note', style: { gridColumn: '1/-1' } }, this.filter === 'fav' ? 'Henüz favori defterin yok. Bir defterin yıldızına dokun ⭐' : q ? 'Sonuç bulunamadı.' : 'Bu klasör boş.'));
     list.forEach((m, i) => {
       const more = h('button', { class: 'nb-more', html: icon('more'), title: 'Seçenekler' });
       more.onclick = e => { e.stopPropagation(); this.nbMenu(m); };
@@ -143,6 +162,7 @@ const App = {
       { label: 'Adını değiştir', icon: 'rename', onClick: async () => { const t = await promptDlg('Defterin adı', m.title); if (t) this.updateNb(m.id, nb => { nb.title = t; }); } },
       { label: m.fav ? 'Favorilerden çıkar' : 'Favorilere ekle', icon: 'star', onClick: () => this.updateNb(m.id, nb => { nb.fav = !nb.fav; }, true) },
       { label: 'Kapak (renk ve simge)', icon: 'palette', onClick: () => this.coverDlg(m) },
+      { label: m.folder ? 'Klasör: ' + m.folder + ' (değiştir)' : 'Klasöre taşı', icon: 'folder', onClick: () => this.moveToFolderDlg(m) },
       { label: 'Çoğalt', icon: 'copy', onClick: async () => { const nb = await DB.getNb(m.id); if (!nb) return; const n = JSON.parse(JSON.stringify(nb)); n.id = uid(); n.title += ' (kopya)'; n.createdAt = n.updatedAt = Date.now(); n.pages.forEach(p => p.id = uid()); await DB.putNb(n); this.refreshLibrary(); Sync.schedule(); toast('Çoğaltıldı'); } },
       { label: 'PDF olarak kaydet', icon: 'download', onClick: async () => { const nb = await DB.getNb(m.id); if (nb) this.exportPdf(nb); } },
       { label: 'Sil', icon: 'trash', danger: true, onClick: async () => {
@@ -199,7 +219,7 @@ const App = {
   },
   async createNotebook({ title, color, emoji, bg, paper }) {
     const now = Date.now();
-    const nb = { id: uid(), title, color, emoji: emoji || '', createdAt: now, updatedAt: now, lastPage: 0, pages: [{ id: uid(), bg, paper, items: [] }] };
+    const nb = { id: uid(), title, color, emoji: emoji || '', folder: this.filter.startsWith('f:') ? this.filter.slice(2) : '', createdAt: now, updatedAt: now, lastPage: 0, pages: [{ id: uid(), bg, paper, items: [] }] };
     await DB.putNb(nb);
     await this.refreshLibrary();
     this.openEditorWith(nb);
@@ -314,19 +334,22 @@ const App = {
   pagesDlg() {
     const nb = Ed.nb;
     const grid = h('div', { class: 'pages-grid' });
-    let close;
+    let close, onlyBm = false;
+    const bmToggle = h('label', { class: 'chk', style: { marginBottom: '12px' } }, h('input', { type: 'checkbox', onchange: e => { onlyBm = e.target.checked; render(); } }), '🔖 Sadece yer imli sayfalar');
     const render = () => {
       grid.innerHTML = '';
       nb.pages.forEach((pg, i) => {
+        if (onlyBm && !pg.bm) return;
         const c = h('canvas', { width: 150, height: 212 });
         renderPageCanvas(pg, 0.15).then(src => c.getContext('2d').drawImage(src, 0, 0, 150, 212));
-        const th = h('div', { class: 'pg-thumb' + (i === Ed.pi ? ' cur' : '') }, c);
-        th.onclick = () => { close(); Ed.goPage(i); };
+        const th = h('div', { class: 'pg-thumb' + (i === Ed.pi ? ' cur' : '') }, c, pg.bm ? h('span', { class: 'pg-bm', html: icon('bookmark') }) : null);
+        th.onclick = () => { close(); Ed.goPage(i, true); };
         const mv = (d) => { const j = i + d; if (j < 0 || j >= nb.pages.length) return; const [p] = nb.pages.splice(i, 1); nb.pages.splice(j, 0, p); if (Ed.pi === i) Ed.pi = j; else if (Ed.pi === j) Ed.pi = i; this.markDirty(); Ed.updatePageInfo(); render(); };
         grid.append(h('div', { class: 'pg-card' }, th, h('div', { class: 'pg-tools' },
           h('button', { title: 'Sola taşı', html: icon('chev-left'), onclick: () => mv(-1) }),
           h('span', null, String(i + 1)),
           h('button', { title: 'Sağa taşı', html: icon('chev-right'), onclick: () => mv(1) }),
+          h('button', { title: 'Yer imi', class: pg.bm ? 'on' : '', html: icon('bookmark'), onclick: () => { pg.bm = !pg.bm; this.markDirty(); render(); } }),
           h('button', { title: 'Çoğalt', html: icon('copy'), onclick: () => { const cp = JSON.parse(JSON.stringify(pg)); cp.id = uid(); cp.items.forEach(it => it.id = uid()); nb.pages.splice(i + 1, 0, cp); this.markDirty(); Ed.updatePageInfo(); render(); } }),
           h('button', {
             title: 'Sil', html: icon('trash'), onclick: async () => {
@@ -340,7 +363,7 @@ const App = {
     };
     render();
     close = openModal({
-      title: 'Sayfalar', wide: true, body: grid,
+      title: 'Sayfalar', wide: true, body: h('div', null, bmToggle, grid),
       actions: [{ label: 'Sayfa ekle', primary: true, onClick: () => { Ed.addPage(nb.pages.length); } }],
       onClose: () => { Ed.goPage(clamp(Ed.pi, 0, nb.pages.length - 1), true); },
     });
@@ -358,6 +381,7 @@ const App = {
     const canShare = !!(window.AndroidBridge && AndroidBridge.share) || !!navigator.canShare;
     menuDlg('Diğer', [
       Ed.clip ? { label: 'Yapıştır', icon: 'paste', onClick: () => Ed.paste() } : null,
+      { label: Ed.page().bm ? 'Yer iminden çıkar' : 'Bu sayfaya yer imi koy', icon: 'bookmark', onClick: () => { Ed.page().bm = !Ed.page().bm; this.markDirty(); toast(Ed.page().bm ? 'Yer imi eklendi 🔖' : 'Yer imi kaldırıldı'); } },
       { label: 'Sunum modu (yayın için)', icon: 'present', onClick: () => this.togglePresent(true) },
       { label: 'Çıkartma ekle', icon: 'smile', onClick: () => this.stickerDlg() },
       { label: 'Yapışkan not ekle', icon: 'sticky', onClick: () => Ed.addSticky() },
