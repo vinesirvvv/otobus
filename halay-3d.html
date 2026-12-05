@@ -410,7 +410,7 @@ button{cursor:pointer}
       <label for="sQ">Görüntü kalitesi</label>
       <select id="sQ"><option value="oto">Otomatik (tablet kasarsa düşer)</option><option value="yuksek">Yüksek</option><option value="orta">Orta</option><option value="dusuk">Düşük (eski tablet)</option></select>
       <label class="chk" style="margin-top:8px"><input type="checkbox" id="sNpc">Halay boşken köylüler oynasın</label>
-      <p class="fine">Köylülerin adı ve fotoğrafı yoktur; izleyici gibi gösterilmezler, sadece meydan boş görünmesin diye oynarlar. Üç izleyici halaya girince çekilirler.</p>
+      <p class="fine">Kapalı kalması önerilir: kimse yokken kendi kendine oynayan karakterler TikTok’a “otomatik yayın” gibi görünebilir.</p>
     </div>
     <div class="grp g4">
       <h3>Gelin ve damat</h3>
@@ -523,9 +523,10 @@ const cv=$('#cv'),ctx=cv.getContext('2d'),fxc=$('#fx'),fctx=fxc.getContext('2d')
 const TAU=Math.PI*2;
 const GLC=$('#gl');
 const store={get(k,d){try{const v=localStorage.getItem('h3d1.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('h3d1.'+k,JSON.stringify(v))}catch(e){}}};
-const DEF={user:'',key:'',wsUrl:'',mood:'gece',moodRot:10,q:'oto',face3d:'rozet',npcOn:true,reg:'karisik',gelin:'',damat:'',cplName:false,cplSeat:true,join:'herkes',max:30,idle:3,diff:'normal',names:'hep',cam:true,bub:true,face:false,faceSz:'m',facePos:'br',camHide:false,puppet:true,pupG:'e',camF:'guz',camDeco:true,camEv:true,fEff:'guzel',fHat:true,fMask:'bebek',camCap:'Halay 3D',seatOn:true,seatMin:30,jTh:[1,10,30,100,500,1000],leg:false,sound:true,ttsJ:false,ttsW:false,tick:true,filt:true,wishTxt:true,yOn:true,yZur:true,yVol:70,yMix:false,mvol:80,mshuf:false,mauto:false,mskip:true,mskipN:3,links:[]};
+const DEF={user:'',key:'',wsUrl:'',mood:'gece',moodRot:10,q:'oto',face3d:'rozet',npcOn:false,reg:'karisik',gelin:'',damat:'',cplName:false,cplSeat:true,join:'herkes',max:30,idle:3,diff:'normal',names:'hep',cam:true,bub:true,face:false,faceSz:'m',facePos:'br',camHide:false,puppet:true,pupG:'e',camF:'guz',camDeco:true,camEv:true,fEff:'guzel',fHat:true,fMask:'bebek',camCap:'Halay 3D',seatOn:true,seatMin:30,jTh:[1,10,30,100,500,1000],leg:false,sound:true,ttsJ:false,ttsW:false,tick:true,filt:true,wishTxt:true,yOn:true,yZur:true,yVol:70,yMix:false,mvol:80,mshuf:false,mauto:false,mskip:true,mskipN:3,links:[]};
 const S=Object.assign({},DEF,store.get('s',{}));
 S.ttsJ=false;S.ttsW=false;S.filt=true;
+if((S.v3d||0)<2){S.v3d=2;S.npcOn=false;try{localStorage.setItem('h3d1.s',JSON.stringify(S))}catch(e){}}
 if(!Array.isArray(S.jTh)||S.jTh.length!==6||S.jTh.some(v=>!(v>0)))S.jTh=DEF.jTh.slice();
 if(!Array.isArray(S.links))S.links=[];
 S.links=S.links.filter(l=>l&&/^https?:\/\//.test(l.url)).map(l=>({url:String(l.url),name:String(l.name||'Şarkı').slice(0,70)}));
