@@ -225,6 +225,7 @@ button{cursor:pointer}
 #faceGL{position:absolute;left:6px;top:6px;width:calc(100% - 12px);height:calc(100% - 26px);transform:scaleX(-1);border-radius:2px;pointer-events:none}
 #faceBox.pup #faceGL{display:none}
 .tb .sb:disabled{opacity:.4}
+#thx{margin-top:10px;padding:10px 12px}#thx .mt b{font:800 14px/1 var(--fb)}#thxL{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:5px}#thxL li{display:flex;align-items:center;gap:7px;min-width:0;font:800 13px/1.1 var(--fb)}#thxL li img{width:24px;height:24px;border-radius:50%;object-fit:cover;flex:none}#thxL li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #tLock{margin:0 0 10px;padding:10px 12px;border-radius:12px;background:#FFE0DB;color:#8A2A1C!important;font-weight:800}
 </style>
 </head>
@@ -240,6 +241,7 @@ button{cursor:pointer}
         <div class="mbar"><i id="fF"></i><s style="left:25%"></s><s style="left:50%"></s><s style="left:75%"></s></div>
         <div class="ms"><span><b id="cN">0</b> oyunda</span><span><b id="cLike">0</b> takı</span><span id="viewChip" hidden><b id="cView">0</b> izleyici</span></div>
       </div>
+      <div class="card thx" id="thx" hidden><div class="mt"><b>💛 Teşekkürler</b></div><ul id="thxL"></ul></div>
     </div>
   </div>
   <div id="wish"><img alt=""><div><small>Gelin ile damadı tebrik etti</small><b id="wN"></b><span id="wT"></span></div></div>
@@ -247,7 +249,7 @@ button{cursor:pointer}
   <div id="feed"></div>
   <div id="faceBox" hidden><video id="face" autoplay playsinline muted></video><video id="faceSoft" autoplay playsinline muted hidden></video><canvas id="faceGL" hidden></canvas><canvas id="pupC"></canvas><canvas id="camFx"></canvas></div>
   <div id="tick" hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="6.6" fill="#fff"/><circle cx="12" cy="9" r="5.4" fill="#F25C8A"/><path d="M12 5.5c1.8 1 2.6 2.7 1.8 4.5M9.6 7.2c0 1.8 1 2.8 2.6 2.8" stroke="#FFD1DC" stroke-width="1.3" fill="none" stroke-linecap="round"/><path d="M12 15.5v6.5M12 19c-2-1-3.8-1-5 0M12 18c2-1 3-2 5-1" stroke="#2A9D8F" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg><b id="tkN"></b><span id="tkW"></span></div>
-  <div id="cta"><b>Yorum yaz, halaya katıl!</b><small id="ctaS">Gelin ile damadı tebrik et</small><div id="legend" hidden></div></div>
+  <div id="cta"><b>Yorum yaz, halaya katıl!</b><small id="ctaS">“oyna” yazan ortaya çıkar</small><div id="legend" hidden></div></div>
 </div>
 <canvas id="fx"></canvas>
 
@@ -257,7 +259,7 @@ button{cursor:pointer}
     <svg class="fl" width="74" height="74" viewBox="0 0 80 80"><g transform="translate(40 40)"><circle r="33" fill="#fff"/><g fill="#FF6F61"><circle cx="0" cy="-15" r="12"/><circle cx="14.3" cy="-4.6" r="12"/><circle cx="8.8" cy="12.1" r="12"/><circle cx="-8.8" cy="12.1" r="12"/><circle cx="-14.3" cy="-4.6" r="12"/></g><circle r="9" fill="#F4B63F"/><circle r="4" fill="#fff" opacity=".6"/></g></svg>
     <h1>Halay 3D</h1>
     <span class="sub">köy meydanında düğün gecesi</span>
-    <p>Yorum yazan 3B bir karakter olur ve halaya katılır; adı ve fotoğrafı başının üstünde görünür. Yorumlar halayı coşturur, coşku dolunca davul kesilir, herkes çöker ve “Hey!” diye kalkar. Hediye atan ortaya çıkıp oyununu gösterir, gelin ile damada takı takar.</p>
+    <p>Yorum yazan 3B bir karakter olur ve halaya katılır; adı ve fotoğrafı başının üstünde görünür. İlk yorumu gelin ile damada tebrik ve takı olur. “oyna” yazan ortaya çıkıp oyununu gösterir. Halaybaşı, gelin, damat ve çalgıcılar yorumla sırayla seçilir. Coşku dolunca davul kesilir, herkes çöker ve “Hey!” diye kalkar. Hediye atanlara teşekkür edilir.</p>
     <button class="btn pri" id="goLive">Canlı yayına bağlan</button>
     <button class="btn ghost" id="goEmpty">Bağlanmadan başla</button>
   </div>
@@ -348,22 +350,23 @@ button{cursor:pointer}
     </div>
     <div class="grp g3">
       <h3>Halaybaşı, gelin, damat, davul ve zurna</h3>
-      <label class="chk"><input type="checkbox" id="sSeat">Hediye atan bu yerlerden birine geçsin</label>
-      <label class="chk"><input type="checkbox" id="sCplSeat">Gelin ve damat da hediye atanlardan olsun</label>
-      <label for="sSeatMin">Yer için en az kaç jeton</label>
-      <input type="number" min="1" id="sSeatMin">
-      <p class="fine">Bu kadar jeton atan anında boş yere geçer: önce halaybaşı (mendil onun elinde, halayı o çeker), sonra gelin, damat, davulcu ve zurnacı. Hepsi doluysa en eski oturanın yeri gider, o kişi halaya döner. “halaybaşı ol”, “gelin ol”, “damat ol”, “davulcu ol” ya da “zurnacı ol” yazan o yere geçer. Davulcu ya da zurnacı “hey” yazınca çalgısını çalar.</p>
+      <label class="chk"><input type="checkbox" id="sSeat">Bu yerler yorumla sırayla el değiştirsin</label>
+      <label class="chk"><input type="checkbox" id="sCplSeat">Gelin ve damat da izleyicilerden olsun</label>
+      <label for="sRotH">Halaybaşı ve çalgıcılar ne kadar kalsın</label>
+      <select id="sRotH"><option value="2">2 dakika</option><option value="3">3 dakika</option><option value="5">5 dakika</option></select>
+      <label for="sRotC">Gelin ile damat ne kadar kalsın</label>
+      <select id="sRotC"><option value="3">3 dakika</option><option value="5">5 dakika</option><option value="10">10 dakika</option></select>
+      <p class="fine">“halaybaşı ol”, “gelin ol”, “damat ol”, “davulcu ol” ya da “zurnacı ol” yazan o yerin sırasına girer; süre dolunca sıradaki geçer. Halaybaşı sırası boşsa son dakikalarda en çok yorum yazan mendili alır. Hediye kimseye yer kazandırmaz.</p>
     </div>
     <div class="grp g2">
-      <h3>Gösteriler ve takılar</h3>
-      <p>Bir kişinin birkaç saniye içinde arka arkaya attığı hediyeler toplanır (10 gül = 10 jeton). Toplam hangi eşiğe ulaşırsa ortaya çıkıp o oyunu gösterir, sonra gelin ya da damada o takıyı takar.</p>
-      <div class="thr">
-        <span>Omuz titretme · çeyrek</span><input type="number" min="1" id="jt0"><span>Çökerek oyun · yarım</span><input type="number" min="1" id="jt1">
-        <span>Dönerek oyun · tam altın</span><input type="number" min="1" id="jt2"><span>Mendil şov · bilezik</span><input type="number" min="1" id="jt3">
-        <span>Havada takla · gerdanlık</span><input type="number" min="1" id="jt4"><span>Düğün coştu · takı seti</span><input type="number" min="1" id="jt5">
-      </div>
-      <label class="chk" style="margin-top:8px"><input type="checkbox" id="sLeg">Hediye tablosu ekranda görünsün</label>
-      <p class="fine">Ekranda hediye isteyen yazılar TikTok kurallarıyla sorun çıkarabildiği için varsayılan olarak kapalı.</p>
+      <h3>Gösteriler, takılar ve hediyeler</h3>
+      <p>Oyundaki her şey yorumla döner. Bir kişinin ilk yorumu gelin ile damada tebrik olur ve çeyrek altın takar. “oyna” yazan ortaya çıkıp oyununu gösterir (omuz titretme, çökerek, dönerek, mendil şov, havada takla), sonra bir takı takar.</p>
+      <label for="sShowGap">Aynı kişi ne sıklıkla oynayabilsin</label>
+      <select id="sShowGap"><option value="45">45 saniyede bir</option><option value="90">90 saniyede bir</option><option value="180">3 dakikada bir</option></select>
+      <label class="chk" style="margin-top:8px"><input type="checkbox" id="sThx">Hediye atanlar köşedeki teşekkür kartında görünsün</label>
+      <label for="sBigThx">Büyük teşekkür şeridi için en az kaç jeton</label>
+      <input type="number" min="1" id="sBigThx">
+      <p class="fine">Hediye atana sadece kalp ve teşekkür çıkar; hediye yer, gösteri, takı ya da puan kazandırmaz. TikTok hediyeye karşılık ödül veren oyunları “mekanik hediye talebi” saydığı için böyle.</p>
     </div>
     <div class="grp g5">
       <h3>Ses</h3>
@@ -452,7 +455,7 @@ button{cursor:pointer}
         <button class="sb" id="tLike">+10 yorum</button><button class="sb" id="tLike2">+30 beğeni</button>
         <button class="sb gd" id="tJ0">Omuz titretme</button><button class="sb gd" id="tJ1">Çökerek oyun</button>
         <button class="sb gd" id="tJ2">Dönerek oyun</button><button class="sb gd" id="tJ3">Mendil şov</button>
-        <button class="sb gd" id="tJ4">Havada takla</button><button class="sb gd" id="tJ5">Düğün coştu</button>
+        <button class="sb gd" id="tJ4">Havada takla</button><button class="sb" id="tGift">Küçük hediye</button><button class="sb" id="tGiftB">Büyük hediye</button><button class="sb gd" id="tJ5">Düğün coştu</button>
         <button class="sb gd" id="tHB">Biri halaybaşı olsun</button><button class="sb gd" id="tSeatG">Biri gelin olsun</button><button class="sb gd" id="tSeatM">Biri damat olsun</button><button class="sb gd" id="tSeatD">Biri davulcu olsun</button><button class="sb gd" id="tSeatZ">Biri zurnacı olsun</button>
         <button class="sb" id="tPeak">Davul kesme</button><button class="sb" id="tMood">Saati değiştir</button>
         <button class="sb" id="tOut">Birini çıkar</button><button class="sb" id="tSeatX">Koltukları boşalt</button>
@@ -472,7 +475,7 @@ button{cursor:pointer}
         <li><b>Konuş:</b> mikrofonun açık olsun; gelenleri adıyla selamla, tebrikleri sesli oku, oyun gösterenlere tezahürat yap. Sadece oyunun döndüğü sessiz yayın “otomatik içerik” sayılabiliyor. Oyun bu yüzden hiçbir şeyi kendisi sesli okumaz; sesi senin sesin olsun.</li>
         <li><b>Arada görün:</b> üstteki kamera düğmesine dokunursan köşede görünürsün; maske açıksa yüzün kapalı kalır. Bir daha dokunursan gizlenir, yerine senin hareketlerinle konuşan kâğıt bebek gelir.</li>
         <li><b>İkinci hesap yok:</b> kendi yayınına başka hesabınla girip yorum, beğeni ya da hediye gönderme; arkadaşlarla anlaşıp hediye attırma. TikTok bunu sahte etkileşim sayıyor ve “bütünlük ve özgünlük” ihlali veriyor. Denemeyi yayın kapalıyken Test sekmesinde yap; canlıya bağlıyken deneme düğmeleri kendiliğinden kapanır.</li>
-        <li><b>Hediye isteme:</b> hediyeye ödül, çekiliş ya da söz verme. Hediye atana adıyla teşekkür etmek serbest. Ekrandaki hediye tablosu bu yüzden varsayılan olarak kapalı.</li>
+        <li><b>Hediye ödül vermez:</b> TikTok hediyeye karşılık ödül veren oyunları “mekanik, otomatik veya etkileşimsiz hediye talebi” sayıyor. Bu oyunda hediye yer, gösteri, takı ya da puan kazandırmaz; atana sadece kalp ve teşekkür çıkar. Sen de hediyeye ödül, çekiliş ya da söz verme; mikrofondan adıyla teşekkür etmek serbest.</li>
         <li><b>Oyunu yalnız bırakma:</b> kalkacaksan canlıyı duraklat ya da bitir. Saatlerce aynı oyunu açma; arada sohbet et ya da başka oyuna geç.</li>
         <li><b>Telifli şarkıdan kaçın:</b> dahili davul-zurna telifsiz. Telifli şarkı çalarsan yayının sesi kapatılabilir.</li>
         <li><b>Hesap durumuna bak:</b> TikTok’ta Ayarlar ve gizlilik içindeki “Hesap durumu” sayfasında ihlallerin görünür; haksız olana oradan itiraz et.</li>
@@ -490,11 +493,12 @@ button{cursor:pointer}
     <div class="grp g2">
       <h3>Nasıl oynanır</h3>
       <ul>
-        <li><b>Yorum:</b> yazan 3B karakter olur ve halaya girer; yöresine göre kıyafet giyer, adı ve fotoğrafı başının üstünde görünür. İlk yorumu gelin ile damada tebrik olarak çıkar.</li>
+        <li><b>Yorum:</b> yazan 3B karakter olur ve halaya girer; yöresine göre kıyafet giyer, adı ve fotoğrafı başının üstünde görünür. İlk yorumu gelin ile damada tebrik olarak çıkar ve çeyrek altın takar.</li>
         <li><b>Coşku:</b> yorumlarla dolar. Dolunca davul kesilir, herkes çöker, “Hey!” ile kalkar; havai fişekler patlar, herkes döne döne oynar.</li>
         <li><b>Beğeni:</b> karakterin üstünden kalp uçar, oyunu ve sıralamayı etkilemez.</li>
-        <li><b>Hediye:</b> atan ortaya çıkıp oyununu gösterir: omuz titretme, çökerek oyun, dönerek oyun, mendil şov, havada takla ya da düğünü coşturma. Sonra gelin ya da damada takı takar; altınlar kurdelede, bilezikler kollarda birikir.</li>
-        <li><b>Yerler:</b> belli bir jeton atan halaybaşı, gelin, damat, davulcu ya da zurnacı olur. Halaybaşı mendili sallayıp halayı çeker.</li>
+        <li><b>Oyna:</b> “oyna” yazan ortaya çıkıp oyununu gösterir: omuz titretme, çökerek oyun, dönerek oyun, mendil şov ya da havada takla. Sonra gelin ya da damada takı takar; altınlar kurdelede, bilezikler kollarda birikir.</li>
+        <li><b>Yerler:</b> halaybaşı, gelin, damat, davulcu ve zurnacı yorumla sırayla seçilir. “halaybaşı ol” gibi yazan sıraya girer, süre dolunca sıradaki geçer. Halaybaşı mendili sallayıp halayı çeker.</li>
+        <li><b>Hediye:</b> atana kalp ve teşekkür çıkar, adı köşedeki teşekkür kartında görünür.</li>
       </ul>
     </div>
     <div class="grp g3">
@@ -505,9 +509,10 @@ button{cursor:pointer}
         <code>dön</code><span>karakter kendi etrafında döner</span>
         <code>çök</code><span>karakter çöker</span>
         <code>geline / damada</code><span>takısını kime takacağını seçer</span>
-        <code>halaybaşı ol</code><span>sıradaki hediyesinde halaybaşı olur</span>
-        <code>gelin ol / damat ol</code><span>sıradaki hediyesinde gelin ya da damat olur</span>
-        <code>davulcu ol / zurnacı ol</code><span>sıradaki hediyesinde çalgıcı olur</span>
+        <code>oyna</code><span>ortaya çıkıp oyununu gösterir, takı takar</span>
+        <code>halaybaşı ol</code><span>halaybaşı sırasına girer</span>
+        <code>gelin ol / damat ol</code><span>gelin ya da damat sırasına girer</span>
+        <code>davulcu ol / zurnacı ol</code><span>çalgıcı sırasına girer</span>
         <code>çık</code><span>halaydan ya da yerinden çıkar</span>
         <code>geç</code><span>kendi şarkın çalarken şarkıyı değiştirir</span>
       </div>
@@ -523,10 +528,10 @@ const cv=$('#cv'),ctx=cv.getContext('2d'),fxc=$('#fx'),fctx=fxc.getContext('2d')
 const TAU=Math.PI*2;
 const GLC=$('#gl');
 const store={get(k,d){try{const v=localStorage.getItem('h3d1.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('h3d1.'+k,JSON.stringify(v))}catch(e){}}};
-const DEF={user:'',key:'',wsUrl:'',mood:'gece',moodRot:10,q:'oto',face3d:'rozet',npcOn:false,reg:'karisik',gelin:'',damat:'',cplName:false,cplSeat:true,join:'herkes',max:30,idle:3,diff:'normal',names:'hep',cam:true,bub:true,face:false,faceSz:'m',facePos:'br',camHide:false,puppet:true,pupG:'e',camF:'guz',camDeco:true,camEv:true,fEff:'guzel',fHat:true,fMask:'bebek',camCap:'Halay 3D',seatOn:true,seatMin:30,jTh:[1,10,30,100,500,1000],leg:false,sound:true,ttsJ:false,ttsW:false,tick:true,filt:true,wishTxt:true,yOn:true,yZur:true,yVol:70,yMix:false,mvol:80,mshuf:false,mauto:false,mskip:true,mskipN:3,links:[]};
+const DEF={user:'',key:'',wsUrl:'',mood:'gece',moodRot:10,q:'oto',face3d:'rozet',npcOn:false,reg:'karisik',gelin:'',damat:'',cplName:false,cplSeat:true,join:'herkes',max:30,idle:3,diff:'normal',names:'hep',cam:true,bub:true,face:false,faceSz:'m',facePos:'br',camHide:false,puppet:true,pupG:'e',camF:'guz',camDeco:true,camEv:true,fEff:'guzel',fHat:true,fMask:'bebek',camCap:'Halay 3D',seatOn:true,rotH:3,rotC:5,showGap:90,bigThx:100,thx:true,jTh:[1,10,30,100,500,1000],leg:false,sound:true,ttsJ:false,ttsW:false,tick:true,filt:true,wishTxt:true,yOn:true,yZur:true,yVol:70,yMix:false,mvol:80,mshuf:false,mauto:false,mskip:true,mskipN:3,links:[]};
 const S=Object.assign({},DEF,store.get('s',{}));
 S.ttsJ=false;S.ttsW=false;S.filt=true;
-if((S.v3d||0)<2){S.v3d=2;S.npcOn=false;try{localStorage.setItem('h3d1.s',JSON.stringify(S))}catch(e){}}
+S.leg=false;if((S.v3d||0)<2){S.v3d=2;S.npcOn=false;try{localStorage.setItem('h3d1.s',JSON.stringify(S))}catch(e){}}
 if(!Array.isArray(S.jTh)||S.jTh.length!==6||S.jTh.some(v=>!(v>0)))S.jTh=DEF.jTh.slice();
 if(!Array.isArray(S.links))S.links=[];
 S.links=S.links.filter(l=>l&&/^https?:\/\//.test(l.url)).map(l=>({url:String(l.url),name:String(l.name||'Şarkı').slice(0,70)}));
@@ -1415,7 +1420,7 @@ function jumpNext(){
   const fast=G.jq.length>3?.75:1,J=Object.assign({tier:q.tier},JDEF[q.tier]);J.dur*=fast;
   e.J=J;e.st='jgo';e.lift=0;G.J=e;
 }
-function jumpStart(e){const J=e.J,p=e.p;sfx.whoosh(J.tier);
+function jumpStart(e){const J=e.J,p=e.p;sfx.whoosh(J.tier);addPts(p,3);
   if(J.tier>=1&&S.cam)G.camF={id:p.id,t:J.dur+.9,keep:true};
   if(J.tier===0)toast(p,'omuz titretti','gift');else banner(JUMPS[J.tier]+'!',p.name,J.tier>=4?'gold':'purple',p);
   if(J.tier===4){for(let i=0;i<4;i++)setTimeout(rocket,i*350);confetti(80)}
@@ -1432,10 +1437,20 @@ function applyTaki(p,tier,side){
   const who=cplName(side),k=side==='g'?'g':'m',h=G.seat[k];toast(p,TAKIN[tier].toLocaleLowerCase('tr-TR')+' taktı ➜ '+(h||S.cplName?who:(side==='g'?'geline':'damada')),'gift');
   sfx.coin(tier>=2);camBurst(tier>=2?'coins':'sparkle');$('#cLike').textContent=fmt(G.cp.g.length+G.cp.d.length)}
 /* koltuklar: halaybaşı, gelin, damat, davul, zurna */
-function giftSeat(p){const pref=p.seatPref,cur=G.hb===p.id?'h':seatOf(p);if(cur&&(!pref||pref===cur))return;
-  const order=S.cplSeat?['h','g','m','d','z']:['h','d','z'];let want=pref&&order.includes(pref)?pref:null;
-  if(!want){want=order.find(k=>k==='h'?!G.hb:!G.seat[k]);if(!want)want=order.map(k=>[k,k==='h'?G.hbAt:G.seatAt[k]]).sort((a,b)=>a[1]-b[1])[0][0]}
-  if(want===cur)return;if(want==='h')takeHB(p);else takeSeat(p,want)}
+/* yerler yorumla, sırayla el değiştirir: hediye kimseye yer kazandırmaz */
+const SQ={h:[],g:[],m:[],d:[],z:[]};
+const holderOf=k=>k==='h'?G.hb:G.seat[k],heldAt=k=>k==='h'?G.hbAt:G.seatAt[k];
+const actOf=p=>(p.act||0)*Math.exp(-(now()-(p.actAt||0))/180000);
+function seatQueue(p,k){if(!S.seatOn||((k==='g'||k==='m')&&!S.cplSeat))return;if(holderOf(k)===p.id)return;for(const q in SQ){const i=SQ[q].indexOf(p.id);if(i>=0)SQ[q].splice(i,1)}SQ[k].push(p.id);
+  if(!holderOf(k)){rotate(k);return}toast(p,ROLEN[k]+' sırasına girdi ('+SQ[k].length+'. sırada)','follow')}
+function rotate(k){const q=SQ[k];let nx=null;while(q.length){const p=G.P.get(q.shift());if(p&&now()-p.last<Math.max(3,S.idle||3)*60000){nx=p;break}}
+  if(!nx&&k==='h'){let bv=.5;for(const id of G.D){const p=G.P.get(id);if(!p||id===G.hb||seatOf(p))continue;const v=actOf(p);if(v>bv){bv=v;nx=p}}}
+  if(!nx)return false;if(k==='h')takeHB(nx);else takeSeat(nx,k);return true}
+function seatTick(){if(!S.seatOn)return;const t=now();for(const k of['h','g','m','d','z']){if((k==='g'||k==='m')&&!S.cplSeat)continue;const h=holderOf(k),lim=(k==='g'||k==='m'?S.rotC:S.rotH)*60000;
+  if(!h){if(SQ[k].length||k==='h')rotate(k)}else if(t-heldAt(k)>lim&&(SQ[k].length||k==='h'))rotate(k)}}
+const SHOWW=/(^|\s)(oyna|oynayayim|oynicam|ortaya|goster)(\s|!|$)/;
+function showReq(p,tier){const t=now();if(tier==null&&t-(p.showAt||0)<S.showGap*1000)return false;if(G.jq.some(q=>q.p===p)||(G.J&&G.J.p===p))return false;p.showAt=t;
+  if(tier==null){const w=[3,3,3,2,1];let r=Math.random()*12;tier=0;while(r>w[tier]){r-=w[tier];tier++}}queueJump(p,tier);toast(p,'ortaya çıkıyor: '+JUMPS[tier].toLocaleLowerCase('tr-TR'),'follow');return true}
 function takeHB(p){camBurst('sparkle');if(G.hb===p.id)return;const old=G.hb&&G.P.get(G.hb),cs=seatOf(p);
   if(cs){G.seat[cs]=null;G.seatAt[cs]=0;G.seatT[cs]=G.t;seatDirty=true}
   G.hb=p.id;G.hbAt=now();G.hbT=G.t;p.seatPref=null;
@@ -1461,14 +1476,16 @@ function onChat(u,text){
   const low=text.toLocaleLowerCase('tr-TR').trim(),w=low.split(/[\s,.!?:;]+/).filter(Boolean),n=nrm(low);
   if(SKIPW.includes(low)){skipVote(p);return}
   if(w.length<=2&&w.some(x=>['çık','cik','çıkıyorum','ayrıl','ayril'].includes(x))){if(seatOf(p)||G.hb===p.id)leaveSeat(p);if(!seatOf(p))leave(p);return}
+  if(cnt){p.act=actOf(p)+1;p.actAt=tn}
   const cmd=/davul(cu)? ?ol/.test(n)?'d':/zurna(ci)? ?ol/.test(n)?'z':/halay ?basi? ?ol/.test(n)?'h':/gelin ?ol/.test(n)?'g':/damat ?ol/.test(n)?'m':null;
-  if(cmd&&S.seatOn&&(S.cplSeat||!'gm'.includes(cmd))){const cur=G.hb===p.id?'h':seatOf(p);if(cur!==cmd){p.seatPref=cmd;toast(p,ROLEN[cmd]+' olmak istiyor','gift')}}
+  if(cmd){if(!inRing(p)&&!seatOf(p)&&!ent(p))join(p,{quiet:true});seatQueue(p,cmd)}
   if(/(^|\s)geline(\s|$|!)/.test(low)){p.side='g';toast(p,'takısını geline takacak','gift')}else if(/(^|\s)damada(\s|$|!)/.test(low)){p.side='d';toast(p,'takısını damada takacak','gift')}
-  const isCmd=!!cmd||/^(hey+|hop+|hoppa|ole+y+|yaşa+|katıl|katil|halay|dön|don|çök|cok|geline|damada)$/i.test(low);
-  if(!p.wish&&!isCmd&&text.trim().length>=2)hangWish(p,text);
+  const isCmd=!!cmd||/^(hey+|hop+|hoppa|ole+y+|yaşa+|katıl|katil|halay|dön|don|çök|cok|geline|damada|oyna|ortaya)$/i.test(low);
+  if(!p.wish&&!isCmd&&text.trim().length>=2){hangWish(p,text);if(p.wish){const e0=ent(p);takiFly(p,0,e0?[e0.x,1.35,e0.z]:[(Math.random()<.5?-1:1)*(G.Rv*G.ex+3),1.6,1])}}
   const want=S.join==='herkes'||w.some(x=>['katıl','katil','oyna','gir','join','halay'].includes(x));
   if(want&&!inRing(p)&&!seatOf(p)&&!ent(p))join(p);
   if(cnt)addFire(chatFire(p.id,first));
+  if(SHOWW.test(n)&&!seatOf(p)){if(!inRing(p)&&!ent(p))join(p,{quiet:true});showReq(p)}
   const s=seatOf(p);
   if(s){if(S.bub&&!isCmd)setBub(p,text);if(/(^|\s)(hey+|düm+|dum+|hop+|oley+)(\s|!|$)/.test(low)){if(s==='d')sfx.drumFill();else if(s==='z')sfx.zurnaFill();else{G.cpW=1.4;G.cpS=s==='g'?'g':'d'}}}
   else if(inRing(p)||ent(p)){const e=ent(p);if(S.bub&&!isCmd&&e)setBub(p,text);
@@ -1477,14 +1494,13 @@ function onChat(u,text){
   else if(!giftTalk(text))toast(p,'“'+clean(text).slice(0,40)+'”');
 }
 function onLike(u,n){if(!u)return;const p=getP(u);p.last=now();p.likes+=n;hearts(p,Math.min(3,Math.ceil(n/6)))}
-function onGift(u,name,dia,cnt){
-  if(!u)return;const p=getP(u),coins=dia*cnt;p.gift+=coins;p.last=now();addPts(p,coins*10);
-  if(!p.burst)p.burst={c:0,tm:0};p.burst.c+=coins;clearTimeout(p.burst.tm);
-  if(S.seatOn&&p.burst.c>=S.seatMin)giftSeat(p);
-  if(!inRing(p)&&!seatOf(p)&&!ent(p))join(p);
-  addFire(Math.min(30,coins));toast(p,clean(String(name||'Hediye')).slice(0,24)+' ×'+cnt,'gift');hearts(p,3);
-  p.burst.tm=setTimeout(()=>{const c=p.burst?p.burst.c:0;p.burst=null;const t=jumpOf(c);if(t>=0)queueJump(p,t)},coins>=S.jTh[3]?500:2200);
-}
+const THX=[];let thxDirty=false;
+function onGift(u,name,dia,cnt){if(!u)return;const p=getP(u),coins=dia*cnt;p.gift+=coins;p.last=now();
+  if(!inRing(p)&&!seatOf(p)&&!ent(p))join(p,{quiet:true});
+  const i=THX.indexOf(p);if(i>=0)THX.splice(i,1);THX.unshift(p);if(THX.length>3)THX.length=3;thxDirty=true;
+  hearts(p,Math.min(14,4+Math.round(Math.log2(coins+1))*2));toast(p,clean(String(name||'Hediye')).slice(0,24)+' ×'+cnt+' · teşekkürler!','gift');
+  const e=ent(p);if(e&&e.sx!=null)G.spk.push({x:e.sx,y:e.sy,t:0,life:.9,r:16});
+  if(coins>=S.bigThx){banner('Teşekkürler '+p.name+'!','Düğüne destek oldu','gold',p);sfx.coin(true)}else sfx.coin(false)}
 function onFollow(u){if(!u)return;const p=getP(u);p.last=now();join(p);toast(p,'takip etti','follow');camBurst('hearts')}
 function onShare(u){if(!u)return;const p=getP(u);p.last=now();join(p);toast(p,'yayını paylaştı','follow');camBurst('hearts')}
 function ringChecks(){if(S.idle>0){const lim=S.idle*60000,t=now();for(const id of[...G.D]){const p=G.P.get(id);if(p&&t-p.last>lim)leave(p,true)}}}
@@ -1530,7 +1546,7 @@ function renderBoard(){
   topC.forEach((p,i)=>{const li=document.createElement('li');li.className='r'+(i+1);const rk=document.createElement('span');rk.className='rk';rk.textContent=i+1;const nm=document.createElement('span');nm.className='nm';nm.textContent=p.name;const role=G.hb===p.id?'HALAYBAŞI':G.seat.g===p.id?'GELİN':G.seat.m===p.id?'DAMAT':G.seat.d===p.id?'DAVULCU':G.seat.z===p.id?'ZURNACI':'';if(role){const s=document.createElement('small');s.textContent=role;nm.append(s)}const pt=document.createElement('span');pt.className='pt';pt.textContent=fmt(p.pts);li.append(rk,avImg(p),nm,pt);ol.append(li)});
 }
 function renderSeats(){}
-function renderLegend(){const el=$('#legend');el.hidden=!S.leg;if(!S.leg)return;el.innerHTML=(S.seatOn?'<span>'+S.seatMin+' jeton: halaybaşı'+(S.cplSeat?', gelin, damat':'')+', davulcu ya da zurnacı</span>':'')+JUMPS.map((t,i)=>'<span>'+S.jTh[i]+' jeton: '+esc(t.toLocaleLowerCase('tr-TR'))+' + '+esc(TAKIN[i].toLocaleLowerCase('tr-TR'))+'</span>').join('')}
+function renderLegend(){$('#legend').hidden=true}
 let hudT=0,chkT=0,lastLv='';
 function hudTick(dt){
   $('#fF').style.width=G.fire.toFixed(1)+'%';
@@ -1617,7 +1633,7 @@ const logL=[];
 function log(t){const d=new Date();logL.unshift(d.toLocaleTimeString('tr-TR')+'  '+t);logL.length=Math.min(logL.length,12);$('#log').textContent=logL.join('\n')}
 function setStatus(k,t){$('#st').className=k;$('#stT').textContent=t;liveOk=k==='ok';setMode(k)}
 function setMode(k){const m=$('#mode'),mt=$('#modeT');k=k||(ws?$('#st').className:'');if(ws&&k==='ok'){m.className='ok';mt.textContent='Canlı'}else if(ws&&k==='wait'){m.className='wait';mt.textContent='Bağlanıyor'}else if(k==='err'){m.className='err';mt.textContent='Bağlantı yok'}else{m.className='';mt.textContent='Bağlı değil'}lockTest(!!ws||wsWant)}
-const FAKEB=['aBtn','tLike','tLike2','tJ0','tJ1','tJ2','tJ3','tJ4','tJ5','tHB','tSeatG','tSeatM','tSeatD','tSeatZ','tSeatX','tPeak','tOut'];
+const FAKEB=['aBtn','tLike','tLike2','tJ0','tJ1','tJ2','tJ3','tJ4','tJ5','tHB','tSeatG','tSeatM','tSeatD','tSeatZ','tSeatX','tPeak','tOut','tGift','tGiftB'];
 function lockTest(on){const n=document.getElementById('tLock');if(n)n.hidden=!on;for(const id of FAKEB){const b=document.getElementById(id);if(b)b.disabled=on}}
 function connect(){
   S.user=$('#lUser').value.trim().replace(/^@/,'');S.key=$('#lKey').value.trim();S.wsUrl=$('#lUrl').value.trim();save();
@@ -1990,11 +2006,12 @@ $('#aBtn').onclick=()=>{ac();const name=$('#aName').value.trim()||'Misafir '+(++
 const pick=()=>{const ids=G.D;const p=ids.length&&G.P.get(ids[Math.floor(Math.random()*ids.length)]);return p?{uid:p.id,name:p.name,pic:p.pic}:{uid:'m:test',name:'Deneme'}};
 const TW=['Allah mesut etsin','Bir yastıkta kocayın','Mutluluklar dilerim','Hayırlı olsun','Çok yakıştınız','Maşallah','Allah tamamına erdirsin','Ömür boyu mutluluk'];let tcn=0;
 $('#tLike').onclick=()=>{ac();for(let i=0;i<10;i++)setTimeout(()=>{const n=++tcn;onChat({uid:'m:y'+n,name:'Deneme '+n},TW[n%TW.length])},i*160)};$('#tLike2').onclick=()=>{ac();onLike(pick(),30)};
-for(let i=0;i<6;i++)$('#tJ'+i).onclick=()=>{ac();onGift(pick(),JUMPS[i],S.jTh[i],1)};
+for(let i=0;i<6;i++)$('#tJ'+i).onclick=()=>{ac();const u=pick(),p=getP(u);if(!inRing(p)&&!ent(p))join(p,{quiet:true});showReq(p,i)};
+$('#tGift').onclick=()=>{ac();onGift(pick(),'Gül',1,1)};$('#tGiftB').onclick=()=>{ac();onGift(pick(),'Aslan',500,1)};
 let sc2=0;
-const seatTest=s=>{ac();const n=['Baran','Rojda','Kemal','Selin','Rıza','Nur','Hüsnü','Zehra'][sc2++%8];const u={uid:'m:s'+n,name:n};getP(u).seatPref=s;onGift(u,'Gül',Math.max(S.seatMin,1),1)};
+const seatTest=s=>{ac();const n=['Baran','Rojda','Kemal','Selin','Rıza','Nur','Hüsnü','Zehra'][sc2++%8];const u={uid:'m:s'+n,name:n};onChat(u,{h:'halaybaşı ol',g:'gelin ol',m:'damat ol',d:'davulcu ol',z:'zurnacı ol'}[s]);if(holderOf(s)!==u.uid)rotate(s)};
 for(const[id,s]of[['tHB','h'],['tSeatG','g'],['tSeatM','m'],['tSeatD','d'],['tSeatZ','z']])$('#'+id).onclick=()=>seatTest(s);
-$('#tSeatX').onclick=()=>{if(G.hb){G.hb=null;boardDirty=true}for(const s of SEATK){const p=G.seat[s]&&G.P.get(G.seat[s]);if(p){leaveSeat(p);join(p,{from:seatFrom(s),quiet:true})}}};
+$('#tSeatX').onclick=()=>{for(const k in SQ)SQ[k].length=0;if(G.hb){G.hb=null;boardDirty=true}for(const s of SEATK){const p=G.seat[s]&&G.P.get(G.seat[s]);if(p){leaveSeat(p);join(p,{from:seatFrom(s),quiet:true})}}};
 $('#tPeak').onclick=()=>{ac();if(!G.pk){G.fire=99;addFire(2)}};
 $('#tMood').onclick=()=>{const k=Object.keys(MOODS);G.mood=k[(k.indexOf(G.mood)+1)%k.length];if(S.mood!=='oto'){S.mood=G.mood;$('#sMood').value=S.mood;save()}banner(MOODS[G.mood].ad,'','purple')};
 $('#tOut').onclick=()=>{const id=G.D[G.D.length-1];if(id)leave(G.P.get(id))};
@@ -2014,9 +2031,8 @@ bind('sGelin','gelin',null,()=>{fixP('g').tg=null});bind('sDamat','damat',null,(
 bind('sJoin','join');bind('sMax','max',Number);bind('sIdle','idle',Number);bind('sDiff','diff');bind('sNames','names');bind('sCam','cam');bind('sBub','bub');
 bind('sTick','tick',null,()=>{tkT=0});bind('sWishTxt','wishTxt',null,()=>{tkT=0});
 bind('sSeat','seatOn',null,renderLegend);bind('sCplSeat','cplSeat',null,()=>{if(!S.cplSeat)for(const s of['g','m']){const p=G.seat[s]&&G.P.get(G.seat[s]);if(p){leaveSeat(p);join(p,{from:seatFrom(s),quiet:true})}}renderLegend()});
-{const el=$('#sSeatMin');el.value=S.seatMin;el.addEventListener('change',()=>{S.seatMin=Math.max(1,Math.round(+el.value||DEF.seatMin));el.value=S.seatMin;save();renderLegend()})}
-for(let i=0;i<6;i++){const el=$('#jt'+i);el.value=S.jTh[i];el.addEventListener('change',()=>{S.jTh[i]=Math.max(1,Math.round(+el.value||DEF.jTh[i]));el.value=S.jTh[i];save();renderLegend()})}
-bind('sLeg','leg',null,renderLegend);bind('sSound','sound',null,()=>{if(S.sound)ac()});
+bind('sRotH','rotH',Number);bind('sRotC','rotC',Number);bind('sShowGap','showGap',Number);bind('sThx','thx',null,renderThx);
+{const el=$('#sBigThx');el.value=S.bigThx;el.addEventListener('change',()=>{S.bigThx=Math.max(1,Math.round(+el.value||DEF.bigThx));el.value=S.bigThx;save()})}bind('sSound','sound',null,()=>{if(S.sound)ac()});
 bind('yOn','yOn',null,()=>{if(S.yOn){ac();syStart()}else syStop()});bind('yZur','yZur');bind('yVol','yVol',Number,syVol);bind('yMix','yMix',null,syVol);
 $('#yVol').addEventListener('input',e=>{S.yVol=+e.target.value;syVol()});
 bind('mVol','mvol',Number,mVol);$('#mVol').addEventListener('input',e=>{S.mvol=+e.target.value;mVol()});bind('mShuf','mshuf');bind('mAuto','mauto');bind('mSkip','mskip');bind('mSkipN','mskipN',Number);
@@ -2032,11 +2048,13 @@ addEventListener('resize',()=>{clearTimeout(resize._t);resize._t=setTimeout(resi
 const ok3=e3init(GLC);resize();
 if(!ok3)$('#start p').insertAdjacentHTML('afterend','<p style="color:#D9472F">Bu tarayıcıda 3B çizim açılamadı. Chrome ile açmayı dene.</p>');
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{for(const p of G.P.values())p.tg=null;for(const k in FIX)FIX[k].tg=null});
+function renderThx(){const el=$('#thx');if(!S.thx||!THX.length){el.hidden=true;return}el.hidden=false;const ul=$('#thxL');ul.replaceChildren();for(const p of THX){const li=document.createElement('li'),sp=document.createElement('span');sp.textContent=p.name;li.append(avImg(p),sp);ul.append(li)}}
+setInterval(()=>{seatTick();if(thxDirty){thxDirty=false;renderThx()}},1000);
 loadSongs();renderLegend();renderBoard();setMode();camUI();camFxUI();
 let last=performance.now();
 function frame(ts){const dt=Math.min(.05,Math.max(0,(ts-last)/1000));last=ts;try{update(dt);if(E3.ok)draw();else drawNo3D();pupDraw();fmTick();camFxDraw();drawCf(dt);hudTick(dt)}catch(e){console.error(e)}requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
-window.__hly={adv:s=>{for(let i=0;i<s*30;i++)update(1/30)},G,S,E3,PUP,CFX,FM,camBurst,takeHB,giftSeat,onChat,onLike,onGift,onFollow,onShare,startPeak,resetGame,hangWish,lockTest,sy:()=>({SY,AC})};
+window.__hly={adv:s=>{for(let i=0;i<s*30;i++)update(1/30)},G,S,E3,PUP,CFX,FM,camBurst,takeHB,rotate,seatQueue,showReq,onChat,onLike,onGift,onFollow,onShare,startPeak,resetGame,hangWish,lockTest,sy:()=>({SY,AC})};
 
 }
 </script>
