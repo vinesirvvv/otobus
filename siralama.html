@@ -364,7 +364,7 @@ body{background:#060D1C}
 .rwe .no{grid-area:no;display:grid;place-items:center;font:400 15px/1 'Russo One',sans-serif;color:#38D6FF}
 .rwe .im{grid-area:im;position:relative;width:52px;height:52px;border-radius:50%;overflow:hidden;background:#13264A;border:2px solid #22395C;cursor:pointer;padding:0}
 .rwe .im img{width:100%;height:100%;object-fit:cover}.rwe .im span{display:grid;place-items:center;height:100%;font:700 11px/1.1 Rajdhani,sans-serif;color:#9FB6D6;text-align:center}
-.rwe .rn{grid-area:n}.rwe .rc{grid-area:c}.rwe .rk{grid-area:kw}.rwe .rg{grid-area:gf}.rwe .rs{grid-area:sg}
+.rwe .rn{grid-area:n}.rwe .rc{grid-area:c}.rwe .rk{grid-area:kw}.rwe .rg{grid-area:gf}.rwe .rsr{grid-area:sg;display:flex;gap:6px}.rwe .rsr select{flex:1;min-width:0}.rwe .rsa{flex:none;padding:0 12px;min-height:40px;white-space:nowrap}
 #drawer .rwe input:not([type=color]){min-height:40px;padding:7px 10px;font-size:15px}
 #drawer .rwe input[type=color]{display:block;width:42px;height:40px;padding:2px;border:1px solid #22395C;border-radius:0;background:#06101F}
 .rwe .rx{grid-column:1/-1;justify-self:start;padding:0;border:0;background:none;color:#FF8A80;font:700 13px Rajdhani,sans-serif;cursor:pointer}
@@ -507,7 +507,7 @@ body{background:#060D1C}
     <div class="grp g5">
       <h3>Birincinin şarkısı</h3>
       <label class="chk"><input type="checkbox" id="sTmMu">Birinci sıradakinin şarkısı çalsın</label>
-      <p class="fine">Şarkıları önce Müzik sekmesinden ekle, sonra yukarıda her satıra bir şarkı seç. Birinci değişince şarkı yumuşakça geçer. Bu açıkken “geç” yorumu şarkı değiştirmez.</p>
+      <p class="fine">Yukarıda her satırdaki “🎵 Şarkı ekle” düğmesiyle o kişinin şarkısını tabletinden seç; şarkı doğrudan o satıra bağlanır ve saklanır. Daha önce eklenmiş bir şarkıyı yandaki listeden de seçebilirsin. Birinci değişince şarkı yumuşakça geçer. Bu açıkken “geç” yorumu şarkı değiştirmez.</p>
       <label class="chk"><input type="checkbox" id="sSound">Ses efektleri</label>
     </div>
   </section>
@@ -1442,11 +1442,14 @@ $('#goEmpty').onclick=()=>{closeStart();openD('test')};
 $('#conBtn').onclick=()=>{ac();connect()};$('#disBtn').onclick=()=>disconnect(false);
 /* satır düzenleyici */
 function shrink(file,cb){const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const s=160,c=document.createElement('canvas');c.width=s;c.height=s;const x=c.getContext('2d'),m=Math.min(im.width,im.height);x.drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,s,s);cb(c.toDataURL('image/jpeg',.82))};im.onerror=()=>note('Bu resim açılamadı');im.src=r.result};r.readAsDataURL(file)}
-function rwEdUI(){const el=$('#rwEd');el.innerHTML=S.rows.map((t,i)=>'<div class="rwe" data-i="'+i+'"><span class="no">'+(i+1)+'</span><button class="im" type="button" aria-label="Resim seç">'+(t.img?'<img alt="" src="'+t.img+'">':'<span>Resim<br>ekle</span>')+'</button><input class="rn" maxlength="28" placeholder="Boş" value="'+esc(t.n||'')+'"><input class="rc" type="color" value="'+esc(t.c||'#1E4F9C')+'" aria-label="Renk"><input class="rk" placeholder="Yorum kelimeleri (virgülle)" value="'+esc(t.kw||'')+'"><input class="rg" placeholder="Hediye adı (ör. Rose)" value="'+esc(t.gift||'')+'"><select class="rs" aria-label="Şarkı"></select>'+(t.img?'<button class="rx" type="button">Resmi kaldır</button>':'')+'<input class="rf" type="file" accept="image/*" hidden></div>').join('');
+function rwEdUI(){const el=$('#rwEd');el.innerHTML=S.rows.map((t,i)=>'<div class="rwe" data-i="'+i+'"><span class="no">'+(i+1)+'</span><button class="im" type="button" aria-label="Resim seç">'+(t.img?'<img alt="" src="'+t.img+'">':'<span>Resim<br>ekle</span>')+'</button><input class="rn" maxlength="28" placeholder="Boş" value="'+esc(t.n||'')+'"><input class="rc" type="color" value="'+esc(t.c||'#1E4F9C')+'" aria-label="Renk"><input class="rk" placeholder="Yorum kelimeleri (virgülle)" value="'+esc(t.kw||'')+'"><input class="rg" placeholder="Hediye adı (ör. Rose)" value="'+esc(t.gift||'')+'"><div class="rsr"><select class="rs" aria-label="Şarkı"></select><button class="sb rsa" type="button">🎵 Şarkı ekle</button><input class="rsf" type="file" accept="audio/*" hidden></div>'+(t.img?'<button class="rx" type="button">Resmi kaldır</button>':'')+'<input class="rf" type="file" accept="image/*" hidden></div>').join('');
   el.querySelectorAll('.rwe').forEach(d=>{const i=+d.dataset.i,up=()=>{const o=S.rows[i]||{};S.rows[i]={n:d.querySelector('.rn').value.trim().slice(0,28),c:d.querySelector('.rc').value,kw:d.querySelector('.rk').value.trim().slice(0,160),gift:d.querySelector('.rg').value.trim().slice(0,80),img:o.img||'',song:d.querySelector('.rs').value};save();buildRows();aRowUI();TMU.cur=null};
     d.querySelectorAll('.rn,.rc,.rk,.rg,.rs').forEach(x=>x.addEventListener('change',up));
     const f=d.querySelector('.rf');d.querySelector('.im').onclick=()=>f.click();f.onchange=()=>{const fl=f.files[0];if(!fl)return;shrink(fl,u=>{S.rows[i].img=u;try{save()}catch(e){}buildRows();rwEdUI()})};
-    const x=d.querySelector('.rx');if(x)x.onclick=()=>{S.rows[i].img='';save();buildRows();rwEdUI()}});songSelUI()}
+    const x=d.querySelector('.rx');if(x)x.onclick=()=>{S.rows[i].img='';save();buildRows();rwEdUI()};
+    const sf=d.querySelector('.rsf');d.querySelector('.rsa').onclick=()=>{ac();sf.click()};sf.onchange=()=>{const fl=sf.files[0];sf.value='';if(fl)rowSong(fl,i)}});songSelUI()}
+async function rowSong(f,i){const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6),name=f.name.replace(/\.[^.]+$/,'').slice(0,70)||'Şarkı';MU.own.push({id,name,url:URL.createObjectURL(f)});let ok=true;try{await IDB.tx('readwrite',s=>s.put({id,name,blob:f,at:Date.now()}))}catch(e){ok=false}
+  S.rows[i].song='f:'+id;save();mBuild();buildRows();rwEdUI();TMU.cur=null;TMU.go=true;note('🎵 '+(S.rows[i].n||'Satır')+' için şarkı eklendi'+(ok?'':' (sadece bu oturum için)'))}
 function songSelUI(){document.querySelectorAll('#rwEd .rwe').forEach(d=>{const i=+d.dataset.i,sel=d.querySelector('.rs'),v=(S.rows[i]||{}).song||'';sel.innerHTML='<option value="">🎵 Şarkı yok</option>'+MU.list.map(it=>'<option value="'+esc(itemKey(it))+'">🎵 '+esc(it.name)+'</option>').join('')+(v&&songIdx(v)<0?'<option value="'+esc(v)+'">🎵 (silinmiş şarkı)</option>':'');sel.value=v})}
 const _rs=renderSongs;renderSongs=function(){_rs();songSelUI()};
 function aRowUI(){$('#aRow').innerHTML=G.R.map((R,i)=>'<option value="'+i+'">'+esc(R.name)+'</option>').join('')}
