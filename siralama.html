@@ -338,9 +338,6 @@ body{background:#060D1C}
 .bnm b{font:400 calc(var(--rh,70px)*.34)/1.05 'Russo One','Arial Black',sans-serif;color:#EEF4FF;letter-spacing:.07em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 2px 0 rgba(0,0,0,.45)}
 .bnm small{font:700 calc(var(--rh,70px)*.2)/1.1 Rajdhani,sans-serif;color:rgba(230,240,255,.78);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.03em}
 .bnm small:empty{display:none}
-.bgi{flex:none;height:calc(var(--rh,70px)*.5);display:grid;place-items:center}
-.bgi img{height:100%;width:auto;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}
-.bgi span{max-width:calc(var(--rh,70px)*1.3);overflow:hidden;text-overflow:ellipsis;display:block;padding:2px 7px;border-radius:8px;background:rgba(0,0,0,.28);font:700 calc(var(--rh,70px)*.17)/1.2 Rajdhani,sans-serif;color:#fff;white-space:nowrap}
 .bsc{position:relative;flex:none;min-width:calc(var(--rh,70px)*1.62);height:calc(var(--rh,70px)*.8);padding:0 calc(var(--rh,70px)*.12);display:grid;place-items:center;border-radius:calc(var(--rh,70px)*.24);background:linear-gradient(180deg,#25324A,#0F1626);border:calc(var(--rh,70px)*.055) solid var(--sk,#2FD27A);box-shadow:0 0 12px color-mix(in srgb,var(--sk,#2FD27A) 45%,transparent),inset 0 2px 0 rgba(255,255,255,.12)}
 .bsc b{font:400 calc(var(--rh,70px)*.5)/1 'Russo One','Arial Black',sans-serif;color:#fff;letter-spacing:.02em;text-shadow:0 3px 0 rgba(0,0,0,.45)}
 .bpr{position:absolute;left:12%;right:12%;bottom:calc(var(--rh,70px)*.06);height:calc(var(--rh,70px)*.05);border-radius:9px;background:rgba(255,255,255,.08);overflow:hidden;text-decoration:none}
@@ -360,11 +357,11 @@ body{background:#060D1C}
 #feed{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 12px)}
 /* satır düzenleyici */
 #rwEd{display:grid;gap:8px;margin-top:8px}
-.rwe{display:grid;grid-template-columns:22px 52px minmax(0,1fr) 42px;grid-template-areas:"no im n c" "kw kw kw kw" "gf gf gf gf" "sg sg sg sg";gap:6px;padding:8px;background:#06101F;box-shadow:inset 0 0 0 1px #1A2C4A}
+.rwe{display:grid;grid-template-columns:22px 52px minmax(0,1fr) 42px;grid-template-areas:"no im n c" "kw kw kw kw" "sg sg sg sg";gap:6px;padding:8px;background:#06101F;box-shadow:inset 0 0 0 1px #1A2C4A}
 .rwe .no{grid-area:no;display:grid;place-items:center;font:400 15px/1 'Russo One',sans-serif;color:#38D6FF}
 .rwe .im{grid-area:im;position:relative;width:52px;height:52px;border-radius:50%;overflow:hidden;background:#13264A;border:2px solid #22395C;cursor:pointer;padding:0}
 .rwe .im img{width:100%;height:100%;object-fit:cover}.rwe .im span{display:grid;place-items:center;height:100%;font:700 11px/1.1 Rajdhani,sans-serif;color:#9FB6D6;text-align:center}
-.rwe .rn{grid-area:n}.rwe .rc{grid-area:c}.rwe .rk{grid-area:kw}.rwe .rg{grid-area:gf}.rwe .rsr{grid-area:sg;display:grid;gap:6px;min-width:0}.rwe .rsa{padding:0 12px;min-height:42px;white-space:nowrap}
+.rwe .rn{grid-area:n}.rwe .rc{grid-area:c}.rwe .rk{grid-area:kw}.rwe .rsr{grid-area:sg;display:grid;gap:6px;min-width:0}.rwe .rsa{padding:0 12px;min-height:42px;white-space:nowrap}
 .rsl{display:grid;gap:4px;min-width:0}
 .rsi{display:flex;align-items:center;gap:8px;min-height:42px;padding-right:4px;background:#0A1830;box-shadow:inset 0 0 0 1px #1A2C4A}
 .rsi.on{background:#0D2342;box-shadow:inset 0 0 0 1px #38D6FF}
@@ -405,7 +402,7 @@ body{background:#060D1C}
     <svg class="fl" width="96" height="64" viewBox="0 0 96 64"><rect x="6" y="30" width="26" height="30" rx="4" fill="#3B8BFF"/><rect x="35" y="14" width="26" height="46" rx="4" fill="#38D6FF"/><rect x="64" y="38" width="26" height="22" rx="4" fill="#A35BFF"/><text x="48" y="44" font-size="18" font-family="Arial" font-weight="900" fill="#06101F" text-anchor="middle">1</text></svg>
     <h1>Canlı Sıralama</h1>
     <span class="sub">isim yaz · sıralamayı değiştir</span>
-    <p>Listedeki isimler canlı puanla sıralanır. Yorumda bir isim geçince o satır puan alır, satırın hediyesi de puan ekler. Satırlar kayarak yer değiştirir, birinci değişince duyuru çıkar.</p>
+    <p>Listedeki isimler canlı puanla sıralanır. Yorumda bir isim geçince o satır puan alır, hediye atanın yazdığı isme jetonu kadar puan gider. Satırlar kayarak yer değiştirir, birinci değişince duyuru çıkar.</p>
     <button class="btn pri" id="goLive">Canlı yayına bağlan</button>
     <button class="btn ghost" id="goEmpty">Bağlanmadan başla</button>
   </div>
@@ -479,7 +476,7 @@ body{background:#060D1C}
     <section class="tab" data-tab="oyun">
     <div class="grp">
       <h3>Liste</h3>
-      <p class="fine">En çok 8 satır. Adı boş bırakılan satır listeye girmez. Resme dokunup tabletinden resim seçebilirsin. Yorumda bu kelimelerden biri geçerse o satıra puan gider. Hediye adını TikTok’taki İngilizce adıyla yaz (Rose, GG, TikTok, Ice Cream Cone…); virgülle birden fazla hediye eklenebilir.</p>
+      <p class="fine">En çok 8 satır. Adı boş bırakılan satır listeye girmez. Resme dokunup tabletinden resim seçebilirsin. Yorumda bu kelimelerden biri geçerse o satıra puan gider.</p>
       <div id="rwEd"></div>
       <button class="sb w" id="rwDef">Varsayılan listeye dön</button>
     </div>
@@ -495,7 +492,7 @@ body{background:#060D1C}
       <select id="sGPts"><option value="1">1 puan (1 jeton +1, 10 jeton +10, 20 jeton +20)</option><option value="2">2 puan</option><option value="5">5 puan</option><option value="10">10 puan</option></select>
       <label for="sLPts">Beğeni</label>
       <select id="sLPts"><option value="0">Puan vermesin</option><option value="1">Her 10 beğeni 1 puan</option><option value="2">Her 10 beğeni 2 puan</option></select>
-      <p class="fine">Listede adı geçen bir hediye o satıra gider. Başka bir hediye, gönderen kişi daha önce bir isim yazdıysa o satıra sayılır.</p>
+      <p class="fine">Hediye, gönderen kişinin yorumda en son yazdığı isme gider; hangi hediye olduğu fark etmez, jetonu kadar puan ekler. İsim yazmadan hediye atarsa puanı bekler, isim yazınca o satıra eklenir.</p>
     </div>
     <div class="grp g3">
       <h3>Sıfırlama</h3>
@@ -506,8 +503,6 @@ body{background:#060D1C}
     </div>
     <div class="grp g4">
       <h3>Ekran</h3>
-      <label class="chk"><input type="checkbox" id="sLeg">Satırlarda hediye simgesi görünsün</label>
-      <p class="fine">Simge, o hediye canlıda bir kez gelince resmiyle görünür; o zamana kadar hediyenin adı yazar. “Hediye talebi” ihlali alırsan bunu kapat.</p>
       <label class="chk"><input type="checkbox" id="sBub">Puan verenin adı satırda “+puan” olarak çıksın</label>
       <label class="chk"><input type="checkbox" id="sTopOn">Her satırda en çok destek vereni yazsın</label>
       <label class="chk"><input type="checkbox" id="sClock">Altta tarih ve saat görünsün</label>
@@ -583,7 +578,6 @@ body{background:#060D1C}
       <h3>İhlal riskini azaltmak için</h3>
       <ul>
         <li><b>Siyasi içerik:</b> TikTok sıradan kullanıcıların siyasi konu paylaşmasına izin veriyor, ama bu tür yayınlarda yorumlar çabuk sertleşir. Hakaret ve küfür süzgeci açık; yine de nefret içeren yorumları yayında okuma.</li>
-        <li><b>Hediye simgesi bir risk:</b> satırlardaki hediye simgeleri “mekanik hediye talebi” sayılabilir. İhlal alırsan Oyun → Ekran’dan kapat, isim yazmayla oynat.</li>
         <li><b>Konuş:</b> mikrofonu açıp sıralamayı anlat. Yayında biri olduğunu en iyi bu gösterir.</li>
         <li><b>İkinci hesap yok:</b> kendi yayınına başka hesapla girip yorum ya da hediye gönderme. Canlıya bağlıyken deneme düğmeleri kendiliğinden kapanır.</li>
         <li><b>İtiraz et:</b> ihlal gelirse TikTok Studio’daki Hesap kontrolü sayfasından itiraz et.</li>
@@ -601,9 +595,9 @@ body{background:#060D1C}
       <h3>Nasıl oynanır</h3>
       <ul>
         <li><b>İsim yaz:</b> yorumda listedeki bir isim geçerse sistem algılar, yazanın adı satırda “💬” ile çıkar. Yorum yavaş ilerletir: varsayılan olarak her 10 yorum 1 puan (puan kutusunun altındaki çizgi dolunca +1).</li>
-        <li><b>Hediye:</b> jeton kadar puan ekler: 1 jeton +1, 10 jeton +10, 20 jeton +20. Başka hediyeler, gönderen kişi daha önce bir isim yazdıysa o satıra gider.</li>
+        <li><b>Hediye:</b> jeton kadar puan ekler: 1 jeton +1, 10 jeton +10, 20 jeton +20. Hediye, gönderenin yorumda en son yazdığı isme gider. İsim yazmadan atarsa, isim yazınca eklenir.</li>
         <li><b>Sıralama:</b> puan değişince satırlar kayarak yer değiştirir; birinci değişince duyuru çıkar.</li>
-        <li><b>Liste:</b> isimleri, renkleri, resimleri, kelimeleri ve hediyeleri Oyun sekmesinden değiştirebilirsin.</li>
+        <li><b>Liste:</b> isimleri, renkleri, resimleri, kelimeleri Oyun sekmesinden değiştirebilirsin.</li>
       </ul>
     </div>
   </section>
@@ -617,12 +611,13 @@ const cv=$('#cv'),ctx=cv.getContext('2d'),fxc=$('#fx'),fctx=fxc.getContext('2d')
 const TAU=Math.PI*2;
 const store={get(k,d){try{const v=localStorage.getItem('sir1.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('sir1.'+k,JSON.stringify(v))}catch(e){}}};
 const DEF={user:'',key:'',wsUrl:'',
-  rows:[{n:'SELAHATTİN DEMİRTAŞ',c:'#1E4F9C',kw:'demirtaş, demirtas, selahattin'},{n:'RECEP TAYYİP ERDOĞAN',c:'#9C1C2E',kw:'erdoğan, erdogan, tayyip'},{n:'DEVLET BAHÇELİ',c:'#16704A',kw:'bahçeli, bahceli'},{n:'YAVUZ AĞIRALİOĞLU',c:'#232B38',kw:'ağıralioğlu, agiralioglu, yavuz'},{n:'ÜMİT ÖZDAĞ',c:'#4B2A86',kw:'özdağ, ozdag, ümit'},{n:'ÖZGÜR ÖZEL',c:'#7A1F24',kw:'özgür özel, özel'},{n:'',c:'#0E6E7A',kw:''},{n:'',c:'#7A5A12',kw:''}].map((r,i)=>Object.assign(r,{gift:['GG','Rose, Gül','TikTok','Ice Cream Cone','Cake Slice','Heart Me','',''][i],img:'',song:''})),
+  rows:[{n:'SELAHATTİN DEMİRTAŞ',c:'#1E4F9C',kw:'demirtaş, demirtas, selahattin'},{n:'RECEP TAYYİP ERDOĞAN',c:'#9C1C2E',kw:'erdoğan, erdogan, tayyip'},{n:'DEVLET BAHÇELİ',c:'#16704A',kw:'bahçeli, bahceli'},{n:'YAVUZ AĞIRALİOĞLU',c:'#232B38',kw:'ağıralioğlu, agiralioglu, yavuz'},{n:'ÜMİT ÖZDAĞ',c:'#4B2A86',kw:'özdağ, ozdag, ümit'},{n:'ÖZGÜR ÖZEL',c:'#7A1F24',kw:'özgür özel, özel'},{n:'',c:'#0E6E7A',kw:''},{n:'',c:'#7A5A12',kw:''}].map((r,i)=>Object.assign(r,{gift:'',img:'',song:''})),
   cPts:.1,cCd:2,anyC:false,gPts:1,lPts:0,reset:'yok',leg:true,bub:true,topOn:true,clock:true,bw:true,tmMusic:true,gpics:{},
   face:false,faceSz:'m',facePos:'br',camHide:false,puppet:true,pupG:'e',camF:'guz',camDeco:true,camEv:true,fEff:'guzel',fHat:true,fMask:'bebek',camCap:'Canlı Sıralama',sound:true,ttsJ:false,ttsW:false,filt:true,yOn:false,yZur:true,yVol:60,yMix:false,mvol:80,mshuf:false,mauto:false,mskip:true,mskipN:3,links:[]};
 const S=Object.assign({},DEF,store.get('s',{}));
 S.ttsJ=false;S.ttsW=false;S.filt=true;
 if(!Array.isArray(S.rows)||S.rows.length!==8)S.rows=JSON.parse(JSON.stringify(DEF.rows));
+if(!S.mig3){S.rows.forEach(r=>{if(r)r.gift=''});S.gpics={};S.mig3=true}
 if(!S.gpics||typeof S.gpics!=='object')S.gpics={};
 for(const[k,v]of[['cPts',[0,.05,.1,.2,1]],['cCd',[1,2,3,5]],['gPts',[1,2,5,10]],['lPts',[0,1,2]]])S[k]=v.includes(+S[k])?+S[k]:DEF[k];
 if(!['yok','saat','gun'].includes(S.reset))S.reset='yok';
@@ -896,13 +891,12 @@ const SIL='<svg viewBox="0 0 64 64"><circle cx="32" cy="25" r="12" fill="#9AA6B8
 /* satırları ayarlardan kur */
 function buildRows(){const old=new Map(G.R.map(r=>[r.key,r]));const list=S.rows.map((r,si)=>r&&String(r.n||'').trim()?Object.assign({},r,{si}):null).filter(Boolean).slice(0,8);
   G.R=list.map((d,i)=>{const key=String(d.n).trim().toLocaleUpperCase('tr-TR'),o=old.get(key),R=o||{key,top:new Map(),rank:i,shown:G.sc[key]||0};
-    R.i=i;R.name=key;R.c=d.c||'#1E4F9C';R.kw=String(d.kw||'').split(',').map(s=>nrm(s).trim().replace(/\s+/g,' ')).filter(w=>w.length>=2);R.gifts=String(d.gift||'').split(',').map(s=>nrm(s.trim())).filter(Boolean);R.giftRaw=String(d.gift||'').split(',')[0].trim();R.img=d.img||'';R.si=d.si;R.score=G.sc[key]||0;R.wins=G.wins[key]||0;return R});
+    R.i=i;R.name=key;R.c=d.c||'#1E4F9C';R.kw=String(d.kw||'').split(',').map(s=>nrm(s).trim().replace(/\s+/g,' ')).filter(w=>w.length>=2);R.img=d.img||'';R.si=d.si;R.score=G.sc[key]||0;R.wins=G.wins[key]||0;return R});
   for(const p of G.P.values())if(p.row&&!G.R.includes(p.row))p.row=null;boardBuild()}
-function boardBuild(){setTimeout(()=>{for(const R of G.R)prog(R)},0);const el=$('#rows');el.innerHTML='';for(const R of G.R){const d=document.createElement('div');d.className='brw';d.innerHTML='<div class="bav"></div><div class="bnm"><b></b><small></small></div><div class="bgi"></div><div class="bsc"><b>0</b><i class="bwn"></i><u class="bpr"><s></s></u></div>';el.append(d);R.el=d;R.tg=null;rowLook(R)}layout();boardDirty=true}
+function boardBuild(){setTimeout(()=>{for(const R of G.R)prog(R)},0);const el=$('#rows');el.innerHTML='';for(const R of G.R){const d=document.createElement('div');d.className='brw';d.innerHTML='<div class="bav"></div><div class="bnm"><b></b><small></small></div><div class="bsc"><b>0</b><i class="bwn"></i><u class="bpr"><s></s></u></div>';el.append(d);R.el=d;R.tg=null;rowLook(R)}layout();boardDirty=true}
 function rowLook(R){const d=R.el;if(!d)return;d.style.setProperty('--c1',shade(R.c,.22));d.style.setProperty('--c2',R.c);d.style.setProperty('--c3',shade(R.c,-.38));d.querySelector('.bnm b').textContent=R.name;
-  d.querySelector('.bav').innerHTML=R.img?'<img alt="" src="'+R.img+'">':SIL;giftIcon(R);fitName(R)}
+  d.querySelector('.bav').innerHTML=R.img?'<img alt="" src="'+R.img+'">':SIL;fitName(R)}
 function fitName(R){const b=R.el&&R.el.querySelector('.bnm b');if(!b)return;b.style.fontSize='';const cw=b.clientWidth,sw=b.scrollWidth;if(sw>cw+1&&cw>0){const base=parseFloat(getComputedStyle(b).fontSize);b.style.fontSize=Math.max(base*.55,base*cw/sw*.97).toFixed(1)+'px'}}
-function giftIcon(R){const g=R.el&&R.el.querySelector('.bgi');if(!g)return;g.hidden=!S.leg;if(!S.leg)return;const u=R.gifts.map(n=>S.gpics[n]).find(Boolean);if(u){if(g._u!==u){g._u=u;g.innerHTML='<img alt="" referrerpolicy="no-referrer" src="'+esc(u)+'">';g.querySelector('img').onerror=()=>{g._u=null;g.innerHTML=R.giftRaw?'<span>'+esc(R.giftRaw)+'</span>':''}}}else if(g._u!==''){g._u='';g.innerHTML=R.giftRaw?'<span>'+esc(R.giftRaw)+'</span>':''}}
 function layout(){const n=Math.max(1,G.R.length),por=L.por,gap=por?8:10,availH=H*(por?.5:.72)-70,rh=clamp((availH-gap*(n-1))/n,por?46:52,por?96:104),b=$('#board');
   b.style.setProperty('--rh',rh.toFixed(1)+'px');b.style.setProperty('--rt',(n*rh+(n-1)*gap).toFixed(1)+'px');b.style.setProperty('--bt',(por?H*.13:Math.max(58,H*.08))+'px');b.style.setProperty('--fp',(rh*.18).toFixed(1)+'px');b.classList.toggle('bw',!!S.bw);G.gap=gap;G.rh=rh;order(true);for(const R of G.R)fitName(R)}
 function order(force){const s=[...G.R].sort((a,b)=>b.score-a.score||a.i-b.i);s.forEach((R,k)=>{if(R.rank!==k||force){R.rank=k;R.el.style.transform='translateY('+(k*(G.rh+G.gap)).toFixed(1)+'px)';R.el.style.setProperty('--sk',SKC[k%SKC.length]);R.el.classList.toggle('k0',k===0)}});
@@ -929,19 +923,17 @@ function rowIn(text){const ws=nrm(text).split(/[^a-z0-9]+/).filter(Boolean),line
 const SKIPW=['geç','gec','sonraki','şarkı geç','sarki gec','şarkıyı geç','sarkiyi gec','sonraki şarkı','şarkı değiştir'];
 function onChat(u,text){if(!u||!text)return;if(hateful(text))return;const p=getP(u);p.last=now();const low=String(text).toLocaleLowerCase('tr-TR').trim();
   if(SKIPW.includes(low)){if(!tmOn())skipVote(p);return}
-  const R=rowIn(text);if(R)p.row=R;const T=R||(S.anyC?p.row:null);if(!T||!(S.cPts>0))return;if(now()-p.cAt<S.cCd*1000)return;p.cAt=now();addPts(T,S.cPts,p,'c')}
+  const R=rowIn(text);if(R){p.row=R;if(p.pend>0){const c=p.pend;p.pend=0;giveGift(R,c,p,'bekleyen hediyesi')}}const T=R||(S.anyC?p.row:null);if(!T||!(S.cPts>0))return;if(now()-p.cAt<S.cCd*1000)return;p.cAt=now();addPts(T,S.cPts,p,'c')}
 function onLike(u,n){if(!u)return;const p=getP(u);p.last=now();p.likes+=n;hearts(p,Math.min(3,Math.ceil(n/6)));if(!(S.lPts>0)||!p.row)return;p.lk+=n;let add=0;while(p.lk>=10){p.lk-=10;add+=S.lPts}if(add)addPts(p.row,add,p,'l')}
-function giftRow(name){const g=nrm(name).trim();for(const R of G.R)if(R.gifts.includes(g))return R;return null}
+/* hediye, gönderenin yorumda en son yazdığı isme jeton kadar puan ekler */
 function onGift(u,name,dia,cnt){if(!u)return;const p=getP(u),coins=dia*cnt;p.last=now();p.gift+=coins;hearts(p,3);const gn=clean(String(name||'Hediye')).slice(0,24)+' ×'+cnt;
-  let R=giftRow(name);if(R)p.row=R;else R=p.row;
-  if(!R){toast(p,gn+' · teşekkürler!','gift');return}const n=coins*S.gPts;addPts(R,n,p,'g');toast(p,gn+' · '+R.name+' +'+Math.round(n),'gift');if(coins>=100)banner(R.name+' +'+Math.round(n),p.name+' destekledi','gold',p)}
+  if(!p.row){p.pend=(p.pend||0)+coins;toast(p,gn+' · isim yaz, puanı oraya gitsin','gift');return}giveGift(p.row,coins,p,gn)}
+function giveGift(R,coins,p,gn){const n=coins*S.gPts;addPts(R,n,p,'g');toast(p,gn+' · '+R.name+' +'+Math.round(n),'gift');if(coins>=100)banner(R.name+' +'+Math.round(n),p.name+' destekledi','gold',p)}
 function onFollow(u){if(!u)return;const p=getP(u);p.last=now();toast(p,'takip etti','follow');camBurst('hearts')}
 function onShare(u){if(!u)return;const p=getP(u);p.last=now();toast(p,'yayını paylaştı','follow');camBurst('hearts')}
 function ringChecks(){}
 function hearts(p,n){const R=p.row;let x=W*(.8+Math.random()*.15),y=H*.62;if(R&&R.el){const r=R.el.getBoundingClientRect();x=r.right-r.height;y=r.top}
   for(let i=0;i<n&&G.hp.length<70;i++)G.hp.push({x:x+(Math.random()-.5)*30,y,vx:(Math.random()-.5)*40,vy:-60-Math.random()*60,t:-i*.08,life:1.4,s:9*(.85+Math.random()*.4),c:['#FF4F8B','#38D6FF','#FFD45A','#7CF29A'][i%4]})}
-/* hediye resmi: canlı bağlantıdan gelen resim adresi saklanır */
-function giftPic(name,url){const k=nrm(name).trim();if(!k||!/^https:\/\//.test(url)||S.gpics[k]===url)return;S.gpics[k]=url;const ks=Object.keys(S.gpics);if(ks.length>80)delete S.gpics[ks[0]];save();for(const R of G.R)giftIcon(R)}
 /* ---------- kişiye özel şarkılar: sadece bu oyunda, ayrı depoda ---------- */
 const RS={list:[],a:new Audio(),fade:null,playing:null,stopping:false};RS.a.preload='auto';
 const RDB={db:null,open(){if(this.db)return Promise.resolve(this.db);return new Promise((res,rej)=>{try{const r=indexedDB.open('sira-kisi-sarki',1);r.onupgradeneeded=()=>r.result.createObjectStore('songs',{keyPath:'id'});r.onsuccess=()=>res(this.db=r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}})},
@@ -1150,7 +1142,6 @@ function liveGift(d){
   const t=now();let delta;
   if(type!=null&&type!==''&&+type!==1)delta=rep;
   else{const pr=combos.get(key),prev=pr&&t-pr.t<20000?pr.c:0;if(rep>prev)delta=rep-prev;else if(rep<prev)delta=rep;else delta=(end||!pr||t-pr.t<2500)?0:rep;combos.set(key,{c:rep,t});if(end===true||end===1||end==='1'||end==='true')combos.delete(key);if(combos.size>300)combos.clear()}
-  try{const iu=(x)=>x&&(x.url_list||x.urlList||x.urls||[])[0];const pu=d.giftPictureUrl||g.giftPictureUrl||iu(g.image)||iu(g.icon)||iu(d.giftImage);if(typeof pu==='string')giftPic(name,pu)}catch(e){}
   if(delta>0)onGift(u,name,dia,delta);
 }
 function handle(o){
@@ -1454,15 +1445,15 @@ function headDecor(c,h,t){const w=h.fw*1.05;c.translate(h.top[0],h.top[1]);c.rot
 
 /* ---------- panel ve başlangıç ---------- */
 const _sT=songToast;songToast=function(n){if(!TMU.quiet)_sT(n)};
-function resetGame(){for(const p of G.P.values()){p.gift=0;p.row=null;p.likes=0;p.lk=0}resetScores(false);G.hp=[];G.fw=[];feed.replaceChildren();boardDirty=true}
+function resetGame(){for(const p of G.P.values()){p.gift=0;p.row=null;p.pend=0;p.likes=0;p.lk=0}resetScores(false);G.hp=[];G.fw=[];feed.replaceChildren();boardDirty=true}
 const closeStart=()=>{$('#start').hidden=true;ac();wake();faceOn();if(S.mauto&&MU.list.length&&!MU.on)mPlay(MU.i)};
 $('#goLive').onclick=()=>{closeStart();openD('canli')};
 $('#goEmpty').onclick=()=>{closeStart();openD('test')};
 $('#conBtn').onclick=()=>{ac();connect()};$('#disBtn').onclick=()=>disconnect(false);
 /* satır düzenleyici */
 function shrink(file,cb){const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const s=160,c=document.createElement('canvas');c.width=s;c.height=s;const x=c.getContext('2d'),m=Math.min(im.width,im.height);x.drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,s,s);cb(c.toDataURL('image/jpeg',.82))};im.onerror=()=>note('Bu resim açılamadı');im.src=r.result};r.readAsDataURL(file)}
-function rwEdUI(){const el=$('#rwEd');el.innerHTML=S.rows.map((t,i)=>'<div class="rwe" data-i="'+i+'"><span class="no">'+(i+1)+'</span><button class="im" type="button" aria-label="Resim seç">'+(t.img?'<img alt="" src="'+t.img+'">':'<span>Resim<br>ekle</span>')+'</button><input class="rn" maxlength="28" placeholder="Boş" value="'+esc(t.n||'')+'"><input class="rc" type="color" value="'+esc(t.c||'#1E4F9C')+'" aria-label="Renk"><input class="rk" placeholder="Yorum kelimeleri (virgülle)" value="'+esc(t.kw||'')+'"><input class="rg" placeholder="Hediye adı (ör. Rose)" value="'+esc(t.gift||'')+'"><div class="rsr"><div class="rsl"></div><button class="sb rsa" type="button">🎵 Bu kişiye şarkı ekle</button><input class="rsf" type="file" accept="audio/*" multiple hidden></div>'+(t.img?'<button class="rx" type="button">Resmi kaldır</button>':'')+'<input class="rf" type="file" accept="image/*" hidden></div>').join('');
-  el.querySelectorAll('.rwe').forEach(d=>{const i=+d.dataset.i,up=()=>{const o=S.rows[i]||{};S.rows[i]={n:d.querySelector('.rn').value.trim().slice(0,28),c:d.querySelector('.rc').value,kw:d.querySelector('.rk').value.trim().slice(0,160),gift:d.querySelector('.rg').value.trim().slice(0,80),img:o.img||'',song:o.song||''};save();buildRows();aRowUI();TMU.cur=null};
+function rwEdUI(){const el=$('#rwEd');el.innerHTML=S.rows.map((t,i)=>'<div class="rwe" data-i="'+i+'"><span class="no">'+(i+1)+'</span><button class="im" type="button" aria-label="Resim seç">'+(t.img?'<img alt="" src="'+t.img+'">':'<span>Resim<br>ekle</span>')+'</button><input class="rn" maxlength="28" placeholder="Boş" value="'+esc(t.n||'')+'"><input class="rc" type="color" value="'+esc(t.c||'#1E4F9C')+'" aria-label="Renk"><input class="rk" placeholder="Yorum kelimeleri (virgülle)" value="'+esc(t.kw||'')+'"><div class="rsr"><div class="rsl"></div><button class="sb rsa" type="button">🎵 Bu kişiye şarkı ekle</button><input class="rsf" type="file" accept="audio/*" multiple hidden></div>'+(t.img?'<button class="rx" type="button">Resmi kaldır</button>':'')+'<input class="rf" type="file" accept="image/*" hidden></div>').join('');
+  el.querySelectorAll('.rwe').forEach(d=>{const i=+d.dataset.i,up=()=>{const o=S.rows[i]||{};S.rows[i]={n:d.querySelector('.rn').value.trim().slice(0,28),c:d.querySelector('.rc').value,kw:d.querySelector('.rk').value.trim().slice(0,160),img:o.img||'',song:o.song||''};save();buildRows();aRowUI();TMU.cur=null};
     d.querySelectorAll('.rn,.rc,.rk,.rg').forEach(x=>x.addEventListener('change',up));
     const f=d.querySelector('.rf');d.querySelector('.im').onclick=()=>f.click();f.onchange=()=>{const fl=f.files[0];if(!fl)return;shrink(fl,u=>{S.rows[i].img=u;try{save()}catch(e){}buildRows();rwEdUI()})};
     const x=d.querySelector('.rx');if(x)x.onclick=()=>{S.rows[i].img='';save();buildRows();rwEdUI()};
@@ -1497,7 +1488,7 @@ $('#aBtn').onclick=()=>{ac();const name=$('#aName').value.trim()||'Misafir '+(++
 const TN=['Ayşe','Mehmet','Zeynep','Ali','Fatma','Hasan','Elif','Murat','Emine','Mustafa','Rojda','Baran','Selin','Kemal','Derya','Onur','Cem','Gül'];let tcn=0;
 $('#tSpam').onclick=()=>{ac();if(!G.R.length)return;for(let i=0;i<20;i++)setTimeout(()=>{const m=++tcn,R=G.R[Math.floor(Math.random()*Math.random()*G.R.length)];onChat({uid:'m:y'+m,name:TN[m%TN.length]+' '+m},R.kw[Math.floor(Math.random()*R.kw.length)]||R.name)},i*120)};
 const tP=()=>{const m=++tcn;return{uid:'m:g'+(m%9),name:TN[m%TN.length]+' '+(m%9)}};
-const tGift=c=>{ac();if(!G.R.length)return;const R=G.R[Math.floor(Math.random()*G.R.length)];onGift(tP(),R.giftRaw||'Rose',c,1)};
+const tGift=c=>{ac();if(!G.R.length)return;const R=G.R[Math.floor(Math.random()*G.R.length)],u=tP();if(!getP(u).row)onChat(u,R.kw[0]||R.name);onGift(u,'Rose',c,1)};
 $('#tG1').onclick=()=>tGift(1);$('#tG10').onclick=()=>tGift(10);$('#tG100').onclick=()=>tGift(100);
 $('#tLike2').onclick=()=>{ac();const p=[...G.P.values()].find(p=>p.row);if(p)onLike({uid:p.id,name:p.name},30);else note('Önce yorum yağmuru ile kişi ekle')};
 $('#tZero').onclick=()=>{resetScores(false);note('Puanlar sıfırlandı')};$('#tReset').onclick=()=>resetGame();
@@ -1507,7 +1498,7 @@ setInterval(pupSample,90);
 $('#fsBtn').onclick=async()=>{const de=document.documentElement;try{if(document.fullscreenElement||document.webkitFullscreenElement){await(document.exitFullscreen||document.webkitExitFullscreen).call(document)}else{const f=de.requestFullscreen||de.webkitRequestFullscreen;if(!f)throw 0;await f.call(de)}}catch(e){note('Tam ekran burada açılamıyor')}};
 bind('sFace','face',null,()=>{faceOn();camUI()});bind('sCamHide','camHide',null,()=>{faceOn();camUI()});bind('sPuppet','puppet');bind('sPupG','pupG');bind('sCamF','camF',null,camFxUI);bind('sFEff','fEff',null,()=>{fmRetry();camFxUI()});bind('sFHat','fHat',null,fmRetry);bind('sFMask','fMask',null,()=>{fmRetry();camFxUI()});bind('sCamDeco','camDeco');bind('sCamEv','camEv');bind('sCamCap','camCap');$('#tCamFx').onclick=camFxTry;bind('sFaceSz','faceSz',null,faceOn);bind('sFacePos','facePos',null,faceOn);
 bind('sCPts','cPts',Number);bind('sCCd','cCd',Number);bind('sAnyC','anyC');bind('sGPts','gPts',Number);bind('sLPts','lPts',Number);bind('sReset','reset',null,()=>{pk='';store.set('pk','')});
-bind('sLeg','leg',null,()=>{for(const R of G.R)giftIcon(R)});bind('sBub','bub');bind('sTopOn','topOn');bind('sClock','clock');bind('sBw','bw',null,layout);bind('sTmMu','tmMusic',null,()=>{TMU.cur=null;TMU.sus=false;TMU.tr=-99});bind('sSound','sound');
+bind('sBub','bub');bind('sTopOn','topOn');bind('sClock','clock');bind('sBw','bw',null,layout);bind('sTmMu','tmMusic',null,()=>{TMU.cur=null;TMU.sus=false;TMU.tr=-99});bind('sSound','sound');
 bind('yOn','yOn',null,()=>{if(S.yOn){ac();syStart()}else syStop()});bind('yZur','yZur');bind('yVol','yVol',Number,syVol);bind('yMix','yMix',null,syVol);
 $('#yVol').addEventListener('input',e=>{S.yVol=+e.target.value;syVol()});
 bind('mVol','mvol',Number,mVol);$('#mVol').addEventListener('input',e=>{S.mvol=+e.target.value;mVol()});bind('mShuf','mshuf');bind('mAuto','mauto');bind('mSkip','mskip');bind('mSkipN','mskipN',Number);
@@ -1526,7 +1517,7 @@ loadSongs();rsLoad();setMode();camUI();camFxUI();
 let last=performance.now();
 function frame(ts){const dt=Math.min(.05,Math.max(0,(ts-last)/1000));last=ts;try{update(dt);bgDraw(dt);draw2D();pupDraw();fmTick();camFxDraw();drawCf(dt)}catch(e){console.error(e)}requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
-window.__sr={MU,TMU,RS,rsPut,rsDel,rSongs,rwSongUI,G,S,adv:s=>{for(let i=0;i<s*30;i++)update(1/30)},onChat,onLike,onGift,resetScores,lockTest,rowIn,giftPic};
+window.__sr={MU,TMU,RS,rsPut,rsDel,rSongs,rwSongUI,G,S,adv:s=>{for(let i=0;i<s*30;i++)update(1/30)},onChat,onLike,onGift,resetScores,lockTest,rowIn};
 
 }
 </script>
